@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Toolbar logo: same design as the app icon, with room before the title -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="38dp" android:height="30dp" android:drawable="@android:color/transparent" />
+    <item android:width="30dp" android:height="30dp" android:gravity="start|center_vertical">
+        <shape android:shape="rectangle">
+            <corners android:radius="9dp" />
+            <gradient android:angle="315" android:startColor="#FF2D6F" android:centerColor="#FF3D57" android:endColor="#FF8A3D" />
+        </shape>
+    </item>
+    <item android:width="30dp" android:height="30dp" android:gravity="start|center_vertical"
+        android:drawable="@drawable/ic_launcher_foreground_small" />
+</layer-list>

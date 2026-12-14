@@ -1,0 +1,11 @@
+﻿/build
+/app/build
+/.gradle
+/.idea
+/local.properties
+*.iml
+/.kotlin
+/keystore/
+*.jks
+/old/
+/DIGICROSS-Setup.exe

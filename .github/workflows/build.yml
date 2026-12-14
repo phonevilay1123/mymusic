@@ -1,0 +1,92 @@
+# Keeps My Music working when YouTube changes.
+#
+# Every day this checks for a new NewPipeExtractor release (the library that reads YouTube).
+# When there is one, it updates gradle.properties, builds a signed APK and publishes it as a
+# GitHub release "build-<n>". The app checks these releases and offers the update itself.
+# It also builds on every push to main, and can be started by hand (Actions → Run workflow).
+#
+# Needs these repository secrets (Settings → Secrets and variables → Actions):
+#   SIGNING_KEYSTORE_BASE64  the file keystore/mymusic.jks, base64-encoded
+#   SIGNING_STORE_PASSWORD   from keystore/keystore.properties
+#   SIGNING_KEY_PASSWORD     from keystore/keystore.properties
+name: Build and publish
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 1 * * *"   # every day, 08:00 Laos time
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Look for a newer NewPipeExtractor
+        id: extractor
+        run: |
+          current=$(grep '^extractorVersion=' gradle.properties | cut -d= -f2)
+          latest=$(gh api repos/TeamNewPipe/NewPipeExtractor/releases/latest --jq .tag_name)
+          echo "current=$current latest=$latest"
+          if [ -n "$latest" ] && [ "$latest" != "$current" ]; then
+            sed -i "s/^extractorVersion=.*/extractorVersion=$latest/" gradle.properties
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$latest" >> "$GITHUB_OUTPUT"
+
+      - name: Stop if nothing changed (daily run)
+        if: github.event_name == 'schedule' && steps.extractor.outputs.changed != 'true'
+        run: echo "Already on the newest extractor; nothing to build." && echo "SKIP=1" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        if: env.SKIP != '1'
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+        if: env.SKIP != '1'
+
+      - name: Build signed APK
+        if: env.SKIP != '1'
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          SIGNING_KEY_ALIAS: mymusic
+        run: |
+          echo "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/mymusic.jks"
+          export SIGNING_STORE_FILE="$RUNNER_TEMP/mymusic.jks"
+          # Local builds are number 1; CI builds start above that.
+          export BUILD_NUMBER=$((BUILD_NUMBER + 10))
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          bash ./gradlew assembleRelease --no-daemon -PupdateRepo=${{ github.repository }}
+          cp app/build/outputs/apk/release/app-release.apk "MyMusic-$BUILD_NUMBER.apk"
+
+      - name: Save the new extractor version
+        if: env.SKIP != '1' && steps.extractor.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Update NewPipeExtractor to ${{ steps.extractor.outputs.version }}"
+          git push
+
+      - name: Publish release
+        if: env.SKIP != '1'
+        run: |
+          gh release create "build-$BUILD_NUMBER" "MyMusic-$BUILD_NUMBER.apk" \
+            --title "My Music build $BUILD_NUMBER" \
+            --notes "NewPipeExtractor $(grep '^extractorVersion=' gradle.properties | cut -d= -f2)"

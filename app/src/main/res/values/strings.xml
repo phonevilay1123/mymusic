@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">My Music</string>
+
+    <!-- navigation -->
+    <string name="tab_home">ໜ້າຫຼັກ</string>
+    <string name="tab_library">ດາວໂຫຼດ</string>
+    <string name="search">ຊອກຫາ</string>
+    <string name="search_hint">ຊອກຫາວິດີໂອ, ເພງ…</string>
+    <string name="settings">ຕັ້ງຄ່າ</string>
+    <string name="equalizer">ອີຄິວ (EQ)</string>
+
+    <!-- home kiosks -->
+    <string name="kiosk_music">ເພງມາແຮງ</string>
+    <string name="kiosk_gaming">ເກມ</string>
+    <string name="kiosk_movies">ໜັງ</string>
+    <string name="kiosk_podcasts">ພອດແຄສ</string>
+    <string name="kiosk_live">ຖ່າຍທອດສົດ</string>
+    <string name="tab_lao_music">ເພງລາວ</string>
+    <string name="tab_comedy">ຕະຫຼົກ</string>
+    <string name="tab_news">ຂ່າວ</string>
+
+    <!-- search -->
+    <string name="filter_videos">ວິດີໂອ</string>
+    <string name="filter_music">ເພງ</string>
+    <string name="no_results">ບໍ່ພົບຫຍັງ</string>
+    <string name="error_load">ໂຫຼດບໍ່ໄດ້: %1$s</string>
+    <string name="retry">ລອງໃໝ່</string>
+
+    <!-- video info -->
+    <string name="views">ເບິ່ງ %1$s ຄັ້ງ</string>
+    <string name="subscribers">ຜູ້ຕິດຕາມ %1$s ຄົນ</string>
+    <string name="live">ສົດ</string>
+    <string name="up_next">ວິດີໂອຕໍ່ໄປ</string>
+    <string name="autoplay">ຫຼິ້ນອັດຕະໂນມັດ</string>
+    <string name="show_more">…ເພີ່ມເຕີມ</string>
+
+    <!-- actions -->
+    <string name="like">ມັກ</string>
+    <string name="download">ດາວໂຫຼດ</string>
+    <string name="share">ແບ່ງປັນ</string>
+    <string name="quality">ຄຸນນະພາບ</string>
+    <string name="quality_value">%1$dp</string>
+    <string name="audio_only">ສຽງຢ່າງດຽວ (M4A)</string>
+    <string name="download_started">ເລີ່ມດາວໂຫຼດແລ້ວ</string>
+    <string name="downloading">ກຳລັງດາວໂຫຼດ</string>
+    <string name="downloads">ດາວໂຫຼດ</string>
+    <string name="no_downloads">ຍັງບໍ່ມີການດາວໂຫຼດ.\nກົດ \"ດາວໂຫຼດ\" ຢູ່ໜ້າວິດີໂອ.</string>
+    <string name="download_failed">ລົ້ມເຫຼວ: %1$s</string>
+    <string name="delete">ລຶບ</string>
+    <string name="save_to_phone">ບັນທຶກລົງໂທລະສັບ</string>
+    <string name="saved_to">ບັນທຶກໄວ້ທີ່ %1$s</string>
+    <string name="save_needs_android10">ຕ້ອງໃຊ້ Android 10 ຂຶ້ນໄປ</string>
+    <string name="cancel">ຍົກເລີກ</string>
+
+    <!-- player -->
+    <string name="error_play">ຫຼິ້ນບໍ່ໄດ້: %1$s</string>
+    <string name="play_pause">ຫຼິ້ນ / ຢຸດ</string>
+    <string name="next">ຕໍ່ໄປ</string>
+    <string name="previous">ກ່ອນໜ້າ</string>
+    <string name="seek_back">-10 ວິ</string>
+    <string name="seek_forward">+10 ວິ</string>
+    <string name="offline">ອອບລາຍ</string>
+
+    <!-- equalizer -->
+    <string name="eq_enable">ເປີດ EQ</string>
+    <string name="eq_presets">ຮູບແບບສຽງ</string>
+    <string name="eq_custom">ກຳນົດເອງ</string>
+    <string name="eq_bass">ເບດ (Bass boost)</string>
+    <string name="eq_virtualizer">ສຽງຮອບທິດ (3D)</string>
+    <string name="eq_reset">ຣີເຊັດ</string>
+    <string name="eq_bass_short">ເບດ</string>
+    <string name="eq_virtualizer_short">ສຽງ 3D</string>
+    <string name="eq_db_hint">ລາກແຕ່ລະແຖບຂຶ້ນ/ລົງ (±12 dB)</string>
+    <string name="eq_device_bands">ເຄື່ອງນີ້ (Android 8) ມີ EQ ໜ້ອຍກວ່າ 10 ແບນ, ແອັບຈະແບ່ງຄ່າໃຫ້ໃກ້ຄຽງທີ່ສຸດ</string>
+    <string name="eq_p_flat">ປົກກະຕິ</string>
+    <string name="eq_p_bass">ເບດໜັກ</string>
+    <string name="eq_p_pop">ປັອບ</string>
+    <string name="eq_p_rock">ຣັອກ</string>
+    <string name="eq_p_dance">ແດນ</string>
+    <string name="eq_p_vocal">ສຽງຮ້ອງ</string>
+    <string name="eq_p_molam">ໝໍລຳ/ລູກທົ່ງ</string>
+    <string name="eq_p_jazz">ແຈັສ</string>
+    <string name="eq_p_classical">ຄລາສສິກ</string>
+    <string name="eq_p_treble">ສຽງແຫຼມ</string>
+    <string name="eq_unavailable">ເລີ່ມຫຼິ້ນວິດີໂອກ່ອນ ຈຶ່ງຈະປັບ EQ ໄດ້ (ຫຼື ເຄື່ອງນີ້ບໍ່ຮອງຮັບ EQ)</string>
+
+    <!-- key (pitch) -->
+    <string name="key">ຄີ</string>
+    <string name="key_value">ຄີ %1$s</string>
+    <string name="key_title">ປັບຄີເພງ</string>
+    <string name="key_hint">ປັບສູງ/ຕ່ຳ ເທື່ອລະເຄິ່ງສຽງ, ຄວາມໄວບໍ່ປ່ຽນ. ໃຊ້ກັບທຸກເພງຈົນກວ່າຈະກົດຄືນຄ່າ.</string>
+    <string name="key_lower">ຫຼຸດຄີ</string>
+    <string name="key_higher">ເພີ່ມຄີ</string>
+    <string name="key_reset">ຄືນຄ່າເດີມ</string>
+    <string name="key_reset_short">ຣີເຊັດ</string>
+
+    <!-- AI filter / blocking -->
+    <string name="ai_warning">ອາດສ້າງດ້ວຍ AI</string>
+    <string name="block_channel">ບລັອກຊ່ອງ</string>
+    <string name="block_confirm">ບໍ່ສະແດງວິດີໂອຈາກ \"%1$s\" ອີກບໍ?</string>
+    <string name="blocked">ບລັອກ \"%1$s\" ແລ້ວ</string>
+    <string name="setting_hide_ai">ເຊື່ອງເພງ/ວິດີໂອທີ່ສ້າງດ້ວຍ AI</string>
+    <string name="setting_hide_ai_hint">ກວດປ້າຍ \"Made with AI\" ຂອງ YouTube ແລະ ຄຳໃນຊື່/ຄຳອະທິບາຍ (AI, Suno, ເອໄອ…). ຖ້າຍັງຫຼຸດມາ: ກົດຄ້າງທີ່ວິດີໂອ → ເຊື່ອງ.</string>
+    <string name="setting_ai_words">ຄຳເພີ່ມເຕີມທີ່ຈະເຊື່ອງ (ຂັ້ນດ້ວຍ ,)</string>
+    <string name="setting_blocked">ຊ່ອງທີ່ບລັອກ: %1$d</string>
+    <string name="unblock_all">ປົດບລັອກທັງໝົດ</string>
+    <string name="setting_ai_channels">ຊ່ອງ AI ທີ່ເຊື່ອງ: %1$d</string>
+    <string name="clear_ai_channels">ລ້າງລາຍການ</string>
+    <string name="hide_ai_channel">ເຊື່ອງ: ຊ່ອງນີ້ເປັນເພງ AI</string>
+    <string name="hidden_ai">ເຊື່ອງ \"%1$s\" ແລ້ວ</string>
+    <string name="ai_labelled">YouTube ລະບຸ: ສ້າງດ້ວຍ AI</string>
+    <string name="filter_applies_next">ການປ່ຽນແປງຈະເຫັນຜົນເມື່ອໂຫຼດລາຍການໃໝ່</string>
+
+    <!-- updates -->
+    <string name="update_title">ມີເວີຊັນໃໝ່</string>
+    <string name="update_message">ມີອັບເດດໃໝ່ທີ່ແກ້ບັນຫາຫຼິ້ນວິດີໂອບໍ່ໄດ້ ເມື່ອ YouTube ປ່ຽນລະບົບ (%1$s). ອັບເດດດຽວນີ້ບໍ?</string>
+    <string name="update_now">ອັບເດດ</string>
+    <string name="update_later">ໄວ້ທີຫຼັງ</string>
+    <string name="update_downloading">ກຳລັງດາວໂຫຼດອັບເດດ…</string>
+    <string name="update_failed">ດາວໂຫຼດອັບເດດບໍ່ສຳເລັດ, ລອງໃໝ່ພາຍຫຼັງ</string>
+    <string name="update_none">ເປັນເວີຊັນລ່າສຸດແລ້ວ</string>
+    <string name="update_not_configured">ຍັງບໍ່ໄດ້ຕັ້ງບ່ອນອັບເດດ (GitHub)</string>
+    <string name="update_allow_install">ກະລຸນາເປີດ \"ອະນຸຍາດຈາກແຫຼ່ງນີ້\" ແລ້ວກົດກັບຄືນ</string>
+    <string name="update_check">ກວດອັບເດດ</string>
+    <string name="update_version">ເວີຊັນ %1$s · extractor %2$s</string>
+
+    <!-- settings -->
+    <string name="setting_quality">ຄຸນນະພາບວິດີໂອເລີ່ມຕົ້ນ</string>
+    <string name="setting_autoplay">ຫຼິ້ນວິດີໂອຕໍ່ໄປອັດຕະໂນມັດ</string>
+    <string name="setting_pip">ຈໍນ້ອຍລອຍ (ພາບຊ້ອນພາບ) ເມື່ອອອກຈາກແອັບ</string>
+</resources>

@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.MyMusic" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brand</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">@color/primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_primary_container</item>
+        <item name="colorSecondary">@color/brand</item>
+        <item name="colorSecondaryContainer">@color/primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_primary_container</item>
+        <item name="colorTertiary">@color/brand</item>
+
+        <item name="android:colorBackground">@color/bg</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorSurfaceContainerLowest">@color/surface</item>
+        <item name="colorSurfaceContainerLow">@color/surface_low</item>
+        <item name="colorSurfaceContainer">@color/surface_mid</item>
+        <item name="colorSurfaceContainerHigh">@color/surface_high</item>
+        <item name="colorSurfaceContainerHighest">@color/surface_highest</item>
+        <item name="colorOnSurface">@color/on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/on_surface_variant</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="colorOutlineVariant">@color/outline</item>
+
+        <item name="android:statusBarColor">@color/surface</item>
+        <item name="android:navigationBarColor">@color/surface_low</item>
+        <item name="android:windowLightStatusBar">@bool/light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/light_bars</item>
+
+        <!-- Rounder, softer shapes everywhere -->
+        <item name="shapeAppearanceCornerSmall">@style/Shape.MyMusic.Small</item>
+        <item name="shapeAppearanceCornerMedium">@style/Shape.MyMusic.Medium</item>
+        <item name="shapeAppearanceCornerLarge">@style/Shape.MyMusic.Large</item>
+
+        <item name="chipStyle">@style/Widget.MyMusic.Chip</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.MyMusic.BottomSheet</item>
+        <item name="bottomNavigationStyle">@style/Widget.MyMusic.BottomNav</item>
+        <item name="toolbarStyle">@style/Widget.MyMusic.Toolbar</item>
+    </style>
+
+    <!-- See-through window, so the app shows behind while the video is swiped down -->
+    <style name="Theme.MyMusic.Watch" parent="Theme.MyMusic">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Shape.MyMusic.Small" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">10dp</item>
+    </style>
+    <style name="Shape.MyMusic.Medium" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
+    </style>
+    <style name="Shape.MyMusic.Large" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">24dp</item>
+    </style>
+    <style name="Shape.MyMusic.Thumb" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">14dp</item>
+    </style>
+    <style name="Shape.MyMusic.ThumbSmall" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">10dp</item>
+    </style>
+    <style name="Shape.MyMusic.Circle" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <!-- Topic / filter chips: black pill when chosen, like a modern feed -->
+    <style name="Widget.MyMusic.Chip" parent="Widget.Material3.Chip.Filter">
+        <item name="chipBackgroundColor">@color/chip_bg</item>
+        <item name="android:textColor">@color/chip_text</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="chipCornerRadius">50dp</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="chipMinHeight">36dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.MyMusic.Chip</item>
+    </style>
+
+    <!-- Action buttons under a video (like, download, key, EQ…) -->
+    <style name="Widget.MyMusic.Chip.Action" parent="Widget.Material3.Chip.Assist">
+        <item name="chipBackgroundColor">@color/surface_high</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="chipCornerRadius">50dp</item>
+        <item name="chipMinHeight">38dp</item>
+        <item name="chipIconTint">@color/on_surface</item>
+        <item name="android:textColor">@color/on_surface</item>
+        <item name="android:textAppearance">@style/TextAppearance.MyMusic.Chip</item>
+    </style>
+
+    <style name="TextAppearance.MyMusic.Chip" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TextAppearance.MyMusic.AppTitle" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">-0.02</item>
+    </style>
+
+    <style name="Widget.MyMusic.Toolbar" parent="Widget.Material3.Toolbar">
+        <item name="android:background">@color/surface</item>
+        <item name="titleTextAppearance">@style/TextAppearance.MyMusic.AppTitle</item>
+    </style>
+
+    <style name="Widget.MyMusic.BottomNav" parent="Widget.Material3.BottomNavigationView">
+        <item name="android:background">@color/surface_low</item>
+        <item name="backgroundTint">@color/surface_low</item>
+        <item name="labelVisibilityMode">labeled</item>
+        <item name="itemActiveIndicatorStyle">@style/Widget.MyMusic.NavIndicator</item>
+    </style>
+    <style name="Widget.MyMusic.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/primary_container</item>
+    </style>
+
+    <style name="ThemeOverlay.MyMusic.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.MyMusic.BottomSheet</item>
+    </style>
+    <style name="Widget.MyMusic.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">@color/surface_low</item>
+        <item name="shapeAppearance">@style/Shape.MyMusic.SheetTop</item>
+    </style>
+    <style name="Shape.MyMusic.SheetTop" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">28dp</item>
+        <item name="cornerSizeTopRight">28dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+</resources>

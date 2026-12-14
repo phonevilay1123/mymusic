@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="30dp"
+    android:height="30dp"
+    android:viewportWidth="76"
+    android:viewportHeight="76">
+    <!-- icon foreground, cropped to its safe zone -->
+    <group android:translateX="-16" android:translateY="-16">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,39 Q34,34 38.3,36.5 L63.4,51.5 Q67.7,54 63.4,56.5 L38.3,71.5 Q34,74 34,69 Z" />
+    <path
+        android:pathData="M72,46.5 Q76,54 72,61.5"
+        android:strokeWidth="3.6"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M78.5,41 Q85.5,54 78.5,67"
+        android:strokeAlpha="0.75"
+        android:strokeWidth="3.6"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    </group>
+</vector>
