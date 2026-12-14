@@ -65,7 +65,6 @@ class SearchFragment : Fragment() {
                 isCheckedIconVisible = false
                 text = getString(label)
                 isCheckable = true
-                isChecked = isMusic == music
                 setOnClickListener {
                     isChecked = true
                     if (music != isMusic) {
@@ -79,6 +78,8 @@ class SearchFragment : Fragment() {
         }
         b.chips.isSingleSelection = true
         b.chips.isSelectionRequired = true
+        // Mark the current choice after the chips are in the group (set earlier, it is lost).
+        (b.chips.getChildAt(if (music) 1 else 0) as Chip).isChecked = true
 
         b.searchInput.setOnEditorActionListener { v, actionId, event ->
             val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN

@@ -6,6 +6,9 @@
     <string name="tab_home">ໜ້າຫຼັກ</string>
     <string name="tab_library">ດາວໂຫຼດ</string>
     <string name="tab_eq">ອີຄິວ</string>
+    <string name="lock_screen">ລັອກໜ້າຈໍ</string>
+    <string name="unlock_screen">ແຕະເພື່ອປົດລັອກ</string>
+    <string name="screen_locked">ລັອກໜ້າຈໍແລ້ວ · ແຕະວິດີໂອເພື່ອປົດລັອກ</string>
     <string name="car_lao">ເພງລາວ</string>
     <string name="car_hits">ເພງມາແຮງ</string>
     <string name="car_molam">ໝໍລຳ</string>

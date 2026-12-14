@@ -6,19 +6,15 @@
     android:viewportHeight="76">
     <!-- icon foreground, cropped to its safe zone -->
     <group android:translateX="-16" android:translateY="-16">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M34,39 Q34,34 38.3,36.5 L63.4,51.5 Q67.7,54 63.4,56.5 L38.3,71.5 Q34,74 34,69 Z" />
-    <path
-        android:pathData="M72,46.5 Q76,54 72,61.5"
-        android:strokeWidth="3.6"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M78.5,41 Q85.5,54 78.5,67"
-        android:strokeAlpha="0.75"
-        android:strokeWidth="3.6"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round" />
+    <!-- faceted diamond -->
+    <path android:fillColor="#FFFFFF" android:pathData="M40,36 L68,36 L80,48 L54,80 L28,48 Z" />
+    <path android:fillColor="#C9DEFF" android:pathData="M40,36 L47,48 L28,48 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M40,36 L68,36 L61,48 L47,48 Z" />
+    <path android:fillColor="#E3EEFF" android:pathData="M68,36 L80,48 L61,48 Z" />
+    <path android:fillColor="#A9CBFF" android:pathData="M28,48 L47,48 L54,80 Z" />
+    <path android:fillColor="#EEF5FF" android:pathData="M47,48 L61,48 L54,80 Z" />
+    <path android:fillColor="#8DB9FF" android:pathData="M61,48 L80,48 L54,80 Z" />
+    <!-- sparkle -->
+    <path android:fillColor="#FFFFFF" android:pathData="M77,24 L78.6,29.4 L84,31 L78.6,32.6 L77,38 L75.4,32.6 L70,31 L75.4,29.4 Z" />
     </group>
 </vector>

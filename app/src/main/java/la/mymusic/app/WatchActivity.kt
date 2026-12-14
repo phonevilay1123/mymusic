@@ -71,6 +71,8 @@ class WatchActivity : AppCompatActivity() {
     private var fullscreen = false
     private var tabletFullscreen = false        // tablets: fullscreen only by the button
     private var minimizing = false
+    private var locked = false                   // screen lock: touches on the video do nothing
+    private var unlockHideJob: Job? = null
 
     /** Tablet: wide enough for YouTube's two-column watch page. */
     private val isTablet get() = resources.configuration.smallestScreenWidthDp >= 600
@@ -102,7 +104,11 @@ class WatchActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (fullscreen) setFullscreenRequested(false) else minimize()
+                when {
+                    locked -> showUnlockButton()
+                    fullscreen -> setFullscreenRequested(false)
+                    else -> minimize()
+                }
             }
         })
 
@@ -463,8 +469,10 @@ class WatchActivity : AppCompatActivity() {
 
         // Key and quality buttons on the video appear and hide with the controls.
         pv.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { vis ->
-            b.playerTools.visibility = if (isInPictureInPictureMode) View.GONE else vis
+            b.playerTools.visibility = if (isInPictureInPictureMode || locked) View.GONE else vis
         })
+        b.playerLock.setOnClickListener { setLocked(true) }
+        b.unlockButton.setOnClickListener { setLocked(false) }
         b.playerKeyDown.setOnClickListener { changeKey(-1); pv.showController() }
         b.playerKeyUp.setOnClickListener { changeKey(+1); pv.showController() }
         b.playerQuality.setOnClickListener { pv.showController(); pickQualityOnVideo(it) }
@@ -497,6 +505,10 @@ class WatchActivity : AppCompatActivity() {
         var tracker: android.view.VelocityTracker? = null
         @Suppress("ClickableViewAccessibility")
         pv.setOnTouchListener { _, e ->
+            if (locked) {
+                if (e.actionMasked == MotionEvent.ACTION_UP) showUnlockButton()
+                return@setOnTouchListener true
+            }
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = e.rawX; startY = e.rawY; dragging = false
@@ -535,6 +547,45 @@ class WatchActivity : AppCompatActivity() {
             tracker?.addMovement(e)
             if (!dragging) detector.onTouchEvent(e)
             true
+        }
+    }
+
+    /** While locked, every touch on the screen is ignored except the unlock button. */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (!locked) return super.dispatchTouchEvent(ev)
+        val u = b.unlockButton
+        if (u.visibility == View.VISIBLE) {
+            val r = android.graphics.Rect()
+            u.getGlobalVisibleRect(r)
+            if (r.contains(ev.rawX.toInt(), ev.rawY.toInt())) return super.dispatchTouchEvent(ev)
+        }
+        if (ev.actionMasked == MotionEvent.ACTION_UP) showUnlockButton()
+        return true
+    }
+
+    /** Screen lock: hides the controls and ignores touches on the screen until unlocked. */
+    private fun setLocked(on: Boolean) {
+        locked = on
+        val pv = b.playerView
+        unlockHideJob?.cancel()
+        b.unlockButton.visibility = View.GONE
+        if (on) {
+            pv.hideController()
+            pv.useController = false
+            b.playerTools.visibility = View.GONE
+            Toast.makeText(this, R.string.screen_locked, Toast.LENGTH_SHORT).show()
+        } else {
+            pv.useController = !isInPip()
+            pv.showController()
+        }
+    }
+
+    private fun showUnlockButton() {
+        b.unlockButton.visibility = View.VISIBLE
+        unlockHideJob?.cancel()
+        unlockHideJob = lifecycleScope.launch {
+            kotlinx.coroutines.delay(2500)
+            b.unlockButton.visibility = View.GONE
         }
     }
 
@@ -676,7 +727,7 @@ class WatchActivity : AppCompatActivity() {
 
     override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(inPip, newConfig)
-        b.playerView.useController = !inPip
+        b.playerView.useController = !inPip && !locked
         if (inPip) {
             b.scroll.visibility = View.GONE
             b.playerBox.layoutParams = b.playerBox.layoutParams.apply {
