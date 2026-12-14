@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand">#FF3D57</color>
-    <color name="brand_dark">#E0284A</color>
+    <color name="brand">#1E6BFF</color>
+    <color name="brand_dark">#1550D6</color>
     <color name="duration_bg">#B3000000</color>
 
     <!-- Light palette -->
@@ -14,7 +14,7 @@
     <color name="on_surface">#111114</color>
     <color name="on_surface_variant">#5E5F68</color>
     <color name="outline">#C9CAD3</color>
-    <color name="primary_container">#FFE1E6</color>
-    <color name="on_primary_container">#5C0016</color>
+    <color name="primary_container">#DCE7FF</color>
+    <color name="on_primary_container">#001A5C</color>
     <bool name="light_bars">true</bool>
 </resources>

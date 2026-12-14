@@ -466,6 +466,12 @@ class WatchActivity : AppCompatActivity() {
         pv.setShowRewindButton(false)
         pv.controllerShowTimeoutMs = 3000
         pv.setFullscreenButtonClickListener { setFullscreenRequested(it) }
+        // Blue progress bar to match the app colour.
+        pv.findViewById<androidx.media3.ui.DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)?.apply {
+            val blue = androidx.core.content.ContextCompat.getColor(this@WatchActivity, R.color.brand)
+            setPlayedColor(blue)
+            setScrubberColor(blue)
+        }
 
         // Key and quality buttons on the video appear and hide with the controls.
         pv.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { vis ->
