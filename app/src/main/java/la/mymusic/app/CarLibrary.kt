@@ -62,7 +62,8 @@ object CarLibrary {
         runCatching { YtRepository.search(query, music = true).first.items }
             .getOrDefault(emptyList())
             .filter { !it.isLive }
-            .map { songItem(it.id, it.title, it.channel, it.thumbnail) }
+            // larger cover than the list thumbnail, which can be as small as 120 px
+            .map { songItem(it.id, it.title, it.channel, "https://i.ytimg.com/vi/${it.id}/hqdefault.jpg") }
     }
 
     private fun folderItem(id: String, title: String) = MediaItem.Builder()
@@ -83,7 +84,7 @@ object CarLibrary {
             MediaMetadata.Builder()
                 .setTitle(title)
                 .setArtist(artist)
-                .setArtworkUri(art?.let(Uri::parse))
+                .setArtworkUri(ArtProvider.uri(art) ?: art?.let(Uri::parse))
                 .setIsBrowsable(false)
                 .setIsPlayable(true)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)

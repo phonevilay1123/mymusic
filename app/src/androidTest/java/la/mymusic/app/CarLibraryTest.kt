@@ -49,6 +49,14 @@ class CarLibraryTest {
         assertTrue(songs.isNotEmpty())
         assertTrue(songs.all { it.mediaMetadata.isPlayable == true })
 
+        // covers: content:// addresses that open to a real image
+        val art = songs.first().mediaMetadata.artworkUri!!
+        assertEquals("content", art.scheme)
+        val bytes = ctx.contentResolver.openInputStream(art)!!.use { it.readBytes() }
+        val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        android.util.Log.i("CarLibraryTest", "cover: ${bytes.size} bytes, ${bmp?.width}x${bmp?.height}")
+        assertTrue(bmp != null && bmp.width > 0)
+
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             browser.setMediaItem(songs.first())
             browser.prepare()
