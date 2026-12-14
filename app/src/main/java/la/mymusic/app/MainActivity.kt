@@ -117,8 +117,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openSearch() {
-        supportFragmentManager.beginTransaction()
-            .add(R.id.container, SearchFragment(), "search")
+        if (supportFragmentManager.findFragmentByTag("search") != null) return
+        val tx = supportFragmentManager.beginTransaction()
+        // Hide the tab underneath, or its videos show through the search results.
+        // Going back undoes this together with the search screen.
+        listOf(TAG_HOME, TAG_LIBRARY).forEach { t ->
+            supportFragmentManager.findFragmentByTag(t)?.let { if (!it.isHidden) tx.hide(it) }
+        }
+        tx.add(R.id.container, SearchFragment(), "search")
             .addToBackStack("search")
             .commit()
     }
