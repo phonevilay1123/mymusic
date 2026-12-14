@@ -66,7 +66,7 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
           SIGNING_KEY_ALIAS: mymusic
         run: |
-          echo "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/mymusic.jks"
+          echo "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | base64 -di > "$RUNNER_TEMP/mymusic.jks"
           export SIGNING_STORE_FILE="$RUNNER_TEMP/mymusic.jks"
           # Local builds are number 1; CI builds start above that.
           export BUILD_NUMBER=$((BUILD_NUMBER + 10))
