@@ -31,7 +31,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Look for a newer NewPipeExtractor
         id: extractor
@@ -51,14 +51,12 @@ jobs:
         if: github.event_name == 'schedule' && steps.extractor.outputs.changed != 'true'
         run: echo "Already on the newest extractor; nothing to build." && echo "SKIP=1" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         if: env.SKIP != '1'
         with:
           distribution: temurin
           java-version: "21"
 
-      - uses: android-actions/setup-android@v3
-        if: env.SKIP != '1'
 
       - name: Build signed APK
         if: env.SKIP != '1'
