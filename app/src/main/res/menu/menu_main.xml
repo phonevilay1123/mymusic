@@ -3,8 +3,4 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item android:id="@+id/action_search" android:icon="@drawable/ic_search"
         android:title="@string/search" app:showAsAction="always" />
-    <item android:id="@+id/action_eq" android:icon="@drawable/ic_equalizer"
-        android:title="@string/equalizer" app:showAsAction="always" />
-    <item android:id="@+id/action_settings" android:icon="@drawable/ic_settings"
-        android:title="@string/settings" app:showAsAction="always" />
 </menu>

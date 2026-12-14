@@ -154,6 +154,7 @@
     <!-- Key (pitch): always visible, one tap per semitone -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/keyCard"
+        android:visibility="gone"
         style="@style/Widget.Material3.CardView.Filled"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -225,6 +226,7 @@
     <!-- Description -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/descCard"
+        android:visibility="gone"
         style="@style/Widget.Material3.CardView.Filled"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

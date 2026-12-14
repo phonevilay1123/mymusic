@@ -114,9 +114,24 @@
         <item name="backgroundTint">@color/surface_low</item>
         <item name="labelVisibilityMode">labeled</item>
         <item name="itemActiveIndicatorStyle">@style/Widget.MyMusic.NavIndicator</item>
+        <!-- compact: smaller icons, labels and bar -->
+        <item name="itemIconSize">20dp</item>
+        <item name="itemPaddingTop">8dp</item>
+        <item name="itemPaddingBottom">8dp</item>
+        <item name="activeIndicatorLabelPadding">2dp</item>
+        <item name="itemTextAppearanceActive">@style/TextAppearance.MyMusic.NavLabel.Active</item>
+        <item name="itemTextAppearanceInactive">@style/TextAppearance.MyMusic.NavLabel</item>
     </style>
     <style name="Widget.MyMusic.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">@color/primary_container</item>
+        <item name="android:width">48dp</item>
+        <item name="android:height">26dp</item>
+    </style>
+    <style name="TextAppearance.MyMusic.NavLabel" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">11sp</item>
+    </style>
+    <style name="TextAppearance.MyMusic.NavLabel.Active">
+        <item name="android:textStyle">bold</item>
     </style>
 
     <style name="ThemeOverlay.MyMusic.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">

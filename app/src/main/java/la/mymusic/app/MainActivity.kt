@@ -49,6 +49,11 @@ class MainActivity : AppCompatActivity() {
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             v.updatePadding(top = bars.top)
             b.bottomNav.updatePadding(bottom = bars.bottom)
+            // compact bar: 64dp plus the phone's gesture/navigation area
+            val barH = (64 * resources.displayMetrics.density).toInt() + bars.bottom
+            if (b.bottomNav.layoutParams.height != barH) {
+                b.bottomNav.layoutParams = b.bottomNav.layoutParams.apply { height = barH }
+            }
             v.updatePadding(bottom = if (ime.bottom > 0) ime.bottom else 0)
             b.bottomNav.visibility = if (ime.bottom > 0) View.GONE else View.VISIBLE
             insets
@@ -57,13 +62,16 @@ class MainActivity : AppCompatActivity() {
         b.toolbar.setOnMenuItemClickListener {
             when (it.itemId) {
                 R.id.action_search -> openSearch()
-                R.id.action_eq -> EqSheet().show(supportFragmentManager, "eq")
-                R.id.action_settings -> SettingsDialog.show(this)
             }
             true
         }
 
         b.bottomNav.setOnItemSelectedListener {
+            // EQ and settings open on top of the current tab; the tab stays selected.
+            when (it.itemId) {
+                R.id.nav_eq -> { EqSheet().show(supportFragmentManager, "eq"); return@setOnItemSelectedListener false }
+                R.id.nav_settings -> { SettingsDialog.show(this); return@setOnItemSelectedListener false }
+            }
             supportFragmentManager.popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE)
             when (it.itemId) {
                 R.id.nav_home -> showTab(TAG_HOME) { HomeFragment() }

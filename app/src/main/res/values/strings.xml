@@ -5,6 +5,11 @@
     <!-- navigation -->
     <string name="tab_home">ໜ້າຫຼັກ</string>
     <string name="tab_library">ດາວໂຫຼດ</string>
+    <string name="tab_eq">ອີຄິວ</string>
+    <string name="car_lao">ເພງລາວ</string>
+    <string name="car_hits">ເພງມາແຮງ</string>
+    <string name="car_molam">ໝໍລຳ</string>
+    <string name="car_downloads">ດາວໂຫຼດ</string>
     <string name="search">ຊອກຫາ</string>
     <string name="search_hint">ຊອກຫາວິດີໂອ, ເພງ…</string>
     <string name="settings">ຕັ້ງຄ່າ</string>

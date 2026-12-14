@@ -13,8 +13,13 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -29,12 +34,19 @@ import java.io.File
 /**
  * Owns the player. Keeps playing with the screen off or the app closed, shows the
  * media notification, and handles autoplay of the next related video.
+ *
+ * It is also a media library, so Android Auto (and other car or watch screens) can
+ * browse Lao songs, hits and downloads, search by voice, and play. In the car only the
+ * sound is fetched: Android Auto does not show video from apps like this one.
  */
 @UnstableApi
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
     private lateinit var player: ExoPlayer
-    private var session: MediaSession? = null
+    private var session: MediaLibrarySession? = null
+
+    /** True while the queue was started from a car: fetch sound only. */
+    private var audioOnlyQueue = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     private val played = LinkedHashSet<String>()
@@ -70,14 +82,13 @@ class PlaybackService : MediaSessionService() {
             Intent(this, WatchActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaSession.Builder(this, player)
-            .setCallback(callback)
+        session = MediaLibrarySession.Builder(this, player, callback)
             .setSessionActivity(openApp)
             .build()
         instance = this
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         if (!player.playWhenReady || player.mediaItemCount == 0) stopSelf()
@@ -95,20 +106,104 @@ class PlaybackService : MediaSessionService() {
 
     // ---------------------------------------------------------------- queue items
 
-    /** Items arrive from the UI with only an id; look up their streams here. */
-    private val callback = object : MediaSession.Callback {
+    /** Items arrive with only an id (or a voice search); look up their streams here. */
+    private val callback = object : MediaLibrarySession.Callback {
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> {
+            audioOnlyQueue = isCar(controller)
             val future = SettableFuture.create<MutableList<MediaItem>>()
             scope.launch {
-                future.set(mediaItems.map { resolveItem(it) }.toMutableList())
+                val items = mediaItems.mapNotNull { item ->
+                    val query = item.requestMetadata.searchQuery
+                    if (item.mediaId.isEmpty() && !query.isNullOrBlank()) {
+                        // "Play <song> on My Music"
+                        val first = withContext(Dispatchers.IO) {
+                            runCatching { YtRepository.search(query, music = true).first.items }
+                                .getOrDefault(emptyList()).firstOrNull { !it.isLive }
+                        } ?: return@mapNotNull null
+                        resolveItem(Media.online(first))
+                    } else {
+                        resolveItem(item)
+                    }
+                }
+                future.set(items.toMutableList())
+            }
+            return future
+        }
+
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(LibraryResult.ofItem(CarLibrary.root(), params))
+
+        override fun onGetItem(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            val folder = CarLibrary.folder(this@PlaybackService, mediaId)
+            return Futures.immediateFuture(
+                if (folder != null) LibraryResult.ofItem(folder, null)
+                else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+            )
+        }
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            val future = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
+            scope.launch {
+                val children = CarLibrary.children(this@PlaybackService, parentId)
+                future.set(
+                    if (children != null) LibraryResult.ofItemList(ImmutableList.copyOf(children), params)
+                    else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+                )
+            }
+            return future
+        }
+
+        override fun onSearch(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> {
+            scope.launch {
+                val n = CarLibrary.search(query).size
+                session.notifySearchResultChanged(browser, query, n, params)
+            }
+            return Futures.immediateFuture(LibraryResult.ofVoid())
+        }
+
+        override fun onGetSearchResult(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            val future = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
+            scope.launch {
+                future.set(LibraryResult.ofItemList(ImmutableList.copyOf(CarLibrary.search(query)), params))
             }
             return future
         }
     }
+
+    /** Android Auto, Android Automotive and their emulator ("desktop head unit"). */
+    private fun isCar(controller: MediaSession.ControllerInfo): Boolean =
+        controller.packageName in CAR_PACKAGES
 
     private suspend fun resolveItem(item: MediaItem): MediaItem = withContext(Dispatchers.IO) {
         val id = item.mediaId
@@ -122,7 +217,7 @@ class PlaybackService : MediaSessionService() {
         }
         try {
             val info = YtRepository.streamInfo(id)
-            val streams = YtRepository.pickStreams(info, Prefs.quality, audioOnly = false)
+            val streams = YtRepository.pickStreams(info, Prefs.quality, audioOnly = audioOnlyQueue)
             item.buildUpon()
                 .setUri("${YtMediaSourceFactory.SCHEME}:$id")
                 .setTag(streams)
@@ -211,6 +306,13 @@ class PlaybackService : MediaSessionService() {
 
     companion object {
         const val DOWNLOAD_PREFIX = "dl:"
+
+        private val CAR_PACKAGES = setOf(
+            "com.google.android.projection.gearhead",          // Android Auto
+            "com.google.android.carassistant",
+            "com.android.car.media",                           // Android Automotive
+            "com.google.android.apps.automotive.templates.host",
+        )
 
         /** The running service (same process as the UI), for quality changes. */
         @Volatile

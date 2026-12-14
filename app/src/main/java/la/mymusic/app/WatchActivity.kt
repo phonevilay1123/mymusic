@@ -258,7 +258,7 @@ class WatchActivity : AppCompatActivity() {
         h.btnDownload.visibility = if (offline) View.GONE else View.VISIBLE
         h.btnBlock.visibility = if (offline) View.GONE else View.VISIBLE
         h.btnQuality.visibility = if (offline) View.GONE else View.VISIBLE
-        h.descCard.visibility = if (offline) View.GONE else View.VISIBLE
+        // key row and description are hidden: the key control is on the video itself
         h.upNextRow.visibility = if (offline) View.GONE else View.VISIBLE
         if (offline) {
             h.meta.text = getString(R.string.offline)

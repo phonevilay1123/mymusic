@@ -25,6 +25,7 @@ android {
         targetSdk = 35
         versionCode = buildNumber
         versionName = "2.0.$buildNumber"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "UPDATE_REPO", "\"${providers.gradleProperty("updateRepo").getOrElse("")}\"")
         buildConfigField("String", "EXTRACTOR_VERSION", "\"${providers.gradleProperty("extractorVersion").get()}\"")
     }
@@ -92,4 +93,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.4.0")
     implementation("androidx.media3:media3-session:1.4.0")
     implementation("androidx.media3:media3-ui:1.4.0")
+
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
