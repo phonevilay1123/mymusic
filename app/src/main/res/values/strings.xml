@@ -62,6 +62,14 @@
     <string name="cancel">ຍົກເລີກ</string>
 
     <!-- player -->
+    <string name="why_geo">ເຈົ້າຂອງວິດີໂອ ຫຼື ເຈົ້າຂອງລິຂະສິດ ບລັອກບໍ່ໃຫ້ເບິ່ງໃນປະເທດນີ້</string>
+    <string name="why_age">ວິດີໂອນີ້ຈຳກັດອາຍຸ: YouTube ໃຫ້ເບິ່ງສະເພາະຄົນທີ່ເຂົ້າສູ່ລະບົບເທົ່ານັ້ນ</string>
+    <string name="why_private">ວິດີໂອນີ້ເປັນສ່ວນຕົວ</string>
+    <string name="why_paid">ວິດີໂອນີ້ຕ້ອງຈ່າຍເງິນ ຫຼື ເປັນສະມາຊິກ Premium</string>
+    <string name="why_removed">ຊ່ອງນີ້ຖືກປິດ ຫຼື ວິດີໂອຖືກລຶບແລ້ວ</string>
+    <string name="why_unavailable">ວິດີໂອນີ້ບໍ່ມີໃຫ້ເບິ່ງແລ້ວ</string>
+    <string name="why_bot">YouTube ກວດວ່າເປັນ bot ຊົ່ວຄາວ: ລອງໃໝ່ພາຍຫຼັງ ຫຼື ປ່ຽນເນັດ (Wi-Fi/4G)</string>
+    <string name="why_403">YouTube ປະຕິເສດລິ້ງ (403): ກຳລັງລອງໃໝ່. ຖ້າຍັງບໍ່ໄດ້ ໃຫ້ກວດອັບເດດ</string>
     <string name="error_play">ຫຼິ້ນບໍ່ໄດ້: %1$s</string>
     <string name="play_pause">ຫຼິ້ນ / ຢຸດ</string>
     <string name="next">ຕໍ່ໄປ</string>

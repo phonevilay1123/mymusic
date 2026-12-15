@@ -226,7 +226,7 @@ class WatchActivity : AppCompatActivity() {
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            val reason = error.cause?.message ?: error.errorCodeName
+            val reason = ErrorText.of(this@WatchActivity, error)
             Toast.makeText(this@WatchActivity, getString(R.string.error_play, reason), Toast.LENGTH_LONG).show()
             // Usually means YouTube changed something: look for a fixed build right away.
             Updater.onPlaybackBroken(this@WatchActivity, lifecycleScope)
@@ -282,7 +282,7 @@ class WatchActivity : AppCompatActivity() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                h.error.text = getString(R.string.error_load, e.message ?: e.javaClass.simpleName)
+                h.error.text = getString(R.string.error_load, ErrorText.of(this@WatchActivity, e))
                 h.error.visibility = View.VISIBLE
                 Updater.onPlaybackBroken(this@WatchActivity, lifecycleScope)
             } finally {
