@@ -22,8 +22,8 @@ import org.schabi.newpipe.extractor.stream.VideoStream
 
 /**
  * Second way to load a video when NewPipeExtractor gets "UNPLAYABLE" (YouTube refuses its
- * client for e.g. every "made for kids" video). Asks YouTube again as its iOS app, then as
- * its Android app, which still answer for those videos with direct stream links.
+ * client for e.g. every "made for kids" video). Asks YouTube again as its YouTube Studio
+ * iOS app, which still answers for those videos with direct stream links.
  *
  * The stream links only work with the same User-Agent: see [userAgentFor].
  */
@@ -35,19 +35,16 @@ object ClientFallback {
         val userAgent: String, val extra: Map<String, Any>,
     )
 
+    // YouTube Studio for iOS (as in yt-dlp and TeamNewPipe/NewPipeExtractor#1600): its links
+    // stream whole videos. The plain iOS/Android apps' links stop after ~1 MB (HTTP 403).
     private val clients = listOf(
         Client(
-            "IOS", "5", "20.10.4",
-            "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+            "IOS_PRODUCER", "92", "0.147.945",
+            "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
             mapOf(
                 "deviceMake" to "Apple", "deviceModel" to "iPhone16,2",
-                "osName" to "iPhone", "osVersion" to "18.3.2.22D82",
+                "osName" to "iPhone", "osVersion" to "18.3.2.22D82", "platform" to "MOBILE",
             ),
-        ),
-        Client(
-            "ANDROID", "3", "20.10.38",
-            "com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip",
-            mapOf("androidSdkVersion" to 30, "osName" to "Android", "osVersion" to "11"),
         ),
     )
 
@@ -84,6 +81,7 @@ object ClientFallback {
             .header("User-Agent", c.userAgent)
             .header("X-YouTube-Client-Name", c.number)
             .header("X-YouTube-Client-Version", c.version)
+            .header("X-Goog-Api-Format-Version", "2")
             .build()
         val json = OkHttpDownloader.instance.client.newCall(request).execute().use { r ->
             if (!r.isSuccessful) return null
