@@ -21,7 +21,10 @@ object YtHttp {
             .url("$url&range=$start-$endInclusive&rn=$requestNumber")
             .post(POST_BODY.toRequestBody())
             .header("Accept-Encoding", "identity")
-        if (YoutubeParsingHelper.isVisionOsStreamingUrl(url)) {
+        val fallbackAgent = ClientFallback.userAgentFor(url)
+        if (fallbackAgent != null) {
+            builder.header("User-Agent", fallbackAgent)
+        } else if (YoutubeParsingHelper.isVisionOsStreamingUrl(url)) {
             builder.header("User-Agent", YoutubeParsingHelper.getVisionOsUserAgent(null))
         } else {
             builder.header("User-Agent", OkHttpDownloader.USER_AGENT)

@@ -197,7 +197,9 @@ object YtRepository {
             val info = try {
                 StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id")
             } catch (e: Exception) {
-                throw IOException(e.message ?: e.javaClass.simpleName, e)
+                // e.g. "UNPLAYABLE" for every "made for kids" video: ask YouTube another way.
+                ClientFallback.streamInfo(id)
+                    ?: throw IOException(e.message ?: e.javaClass.simpleName, e)
             }
             infoCache[id] = info to System.currentTimeMillis()
             return info
