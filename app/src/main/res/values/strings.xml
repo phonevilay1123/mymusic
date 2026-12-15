@@ -32,6 +32,7 @@
     <string name="filter_videos">ວິດີໂອ</string>
     <string name="filter_music">ເພງ</string>
     <string name="no_results">ບໍ່ພົບຫຍັງ</string>
+    <string name="near_results">ພົບ “%1$s” ໜ້ອຍ ຫຼື ບໍ່ພົບ · ສະແດງຜົນໃກ້ຄຽງ: “%2$s”</string>
     <string name="error_load">ໂຫຼດບໍ່ໄດ້: %1$s</string>
     <string name="retry">ລອງໃໝ່</string>
 

@@ -133,15 +133,21 @@ class SearchFragment : Fragment() {
         moreJob?.cancel()
         searchJob = viewLifecycleOwner.lifecycleScope.launch {
             b.status.visibility = View.GONE
+            b.nearHint.visibility = View.GONE
             adapter.submit(emptyList())
             b.progress.visibility = View.VISIBLE
             try {
-                val (page, h) = YtRepository.search(q, music)
-                handler = h
+                val r = YtRepository.searchNear(q, music)
+                val page = r.page
+                handler = r.handler
                 nextPage = page.next
                 adapter.submit(page.items)
                 b.list.scrollToPosition(0)
                 if (page.items.isEmpty()) showStatus(getString(R.string.no_results))
+                else r.nearQuery?.let { near ->
+                    b.nearHint.text = getString(R.string.near_results, q, near)
+                    b.nearHint.visibility = View.VISIBLE
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

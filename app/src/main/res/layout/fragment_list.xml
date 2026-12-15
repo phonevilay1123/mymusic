@@ -62,6 +62,21 @@
             app:chipSpacingHorizontal="8dp" />
     </HorizontalScrollView>
 
+    <!-- "Nothing found for X, showing results close to Y" (search only) -->
+    <TextView
+        android:id="@+id/nearHint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/bg_search_pill"
+        android:backgroundTint="@color/primary_container"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="8dp"
+        android:textColor="@color/on_primary_container"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

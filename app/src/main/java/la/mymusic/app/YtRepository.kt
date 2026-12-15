@@ -94,6 +94,63 @@ object YtRepository {
             Paged(info.relatedItems.mapNotNull(::toItem), info.nextPage) to handler
         }
 
+    /** Search results, plus the other query used when the original found little. */
+    class SearchResult(val page: Paged, val handler: SearchQueryHandler, val nearQuery: String?)
+
+    private class Raw(val items: List<VideoItem>, val next: Page?, val handler: SearchQueryHandler, val suggestion: String?)
+
+    private fun searchRaw(query: String, music: Boolean): Raw {
+        val filter = if (music) YoutubeSearchQueryHandlerFactory.MUSIC_SONGS
+        else YoutubeSearchQueryHandlerFactory.VIDEOS
+        val handler = yt.searchQHFactory.fromQuery(query, listOf(filter), "")
+        val info = SearchInfo.getInfo(yt, handler)
+        var items = info.relatedItems.mapNotNull(::toItem)
+        var next = info.nextPage
+        // The AI / blocked-channel filter can empty a whole page: look one page further.
+        if (items.isEmpty() && next != null) {
+            runCatching { SearchInfo.getMoreItems(yt, handler, next) }.getOrNull()?.let {
+                items = it.items.mapNotNull(::toItem); next = it.nextPage
+            }
+        }
+        val suggestion = runCatching { info.searchSuggestion }.getOrNull()?.takeIf { it.isNotBlank() }
+        return Raw(items, next, handler, suggestion)
+    }
+
+    /**
+     * Like [search], but when the query finds nothing (or almost nothing) it also shows
+     * results for something close: YouTube's "did you mean", the other filter, typing
+     * suggestions, then the query with its last words dropped.
+     */
+    suspend fun searchNear(query: String, music: Boolean): SearchResult = withContext(Dispatchers.IO) {
+        val first = searchRaw(query, music)
+        if (first.items.size >= 3) return@withContext SearchResult(Paged(first.items, first.next), first.handler, null)
+
+        val tried = mutableSetOf(query.lowercase() to music)
+        val alternatives = sequence {
+            first.suggestion?.let { yield(it to music) }
+            if (music) yield(query to false)
+            runCatching { yt.suggestionExtractor.suggestionList(query) }.getOrDefault(emptyList())
+                .take(3).forEach { yield(it to music) }
+            val words = query.split(Regex("\\s+")).filter { it.isNotBlank() }
+            for (n in words.size - 1 downTo 1) yield(words.take(n).joinToString(" ") to music)
+            if (words.size > 1) yield(words.maxBy { it.length } to music)
+        }
+        var attempts = 0
+        for ((q, m) in alternatives) {
+            if (!tried.add(q.lowercase() to m)) continue
+            if (++attempts > 6) break
+            val r = runCatching { searchRaw(q, m) }.getOrNull() ?: continue
+            val seen = first.items.mapTo(HashSet()) { it.id }
+            val extra = r.items.filter { it.id !in seen }
+            if (extra.isEmpty()) continue
+            return@withContext if (first.items.isEmpty())
+                SearchResult(Paged(extra, r.next), r.handler, q)
+            else
+                SearchResult(Paged(first.items + extra, r.next), r.handler, q)
+        }
+        SearchResult(Paged(first.items, first.next), first.handler, null)
+    }
+
     suspend fun searchMore(handler: SearchQueryHandler, page: Page): Paged =
         withContext(Dispatchers.IO) {
             val p = SearchInfo.getMoreItems(yt, handler, page)
