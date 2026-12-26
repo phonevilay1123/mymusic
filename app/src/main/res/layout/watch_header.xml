@@ -10,7 +10,10 @@
         android:id="@+id/title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:ellipsize="marquee"
+        android:marqueeRepeatLimit="marquee_forever"
         android:paddingHorizontal="12dp"
+        android:singleLine="true"
         android:textAppearance="?attr/textAppearanceTitleMedium"
         android:textStyle="bold" />
 
@@ -107,26 +110,6 @@
                 android:layout_marginHorizontal="4dp"
                 android:text="@string/download"
                 app:chipIcon="@drawable/ic_download"
-                />
-
-            <com.google.android.material.chip.Chip
-                android:id="@+id/btnQuality"
-                style="@style/Widget.MyMusic.Chip.Action"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="4dp"
-                android:text="@string/quality"
-                app:chipIcon="@drawable/ic_hd"
-                />
-
-            <com.google.android.material.chip.Chip
-                android:id="@+id/btnEq"
-                style="@style/Widget.MyMusic.Chip.Action"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="4dp"
-                android:text="@string/equalizer"
-                app:chipIcon="@drawable/ic_equalizer"
                 />
 
             <com.google.android.material.chip.Chip

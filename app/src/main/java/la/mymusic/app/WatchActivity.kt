@@ -345,6 +345,7 @@ class WatchActivity : AppCompatActivity() {
         val h = b.header
 
         h.title.text = item.mediaMetadata.title
+        h.title.isSelected = true       // one line; a long title scrolls by itself
         h.channel.text = item.mediaMetadata.artist
         h.meta.text = ""
         h.subs.text = ""
@@ -356,7 +357,6 @@ class WatchActivity : AppCompatActivity() {
         val offline = id.startsWith(PlaybackService.DOWNLOAD_PREFIX)
         h.btnDownload.visibility = if (offline) View.GONE else View.VISIBLE
         h.btnBlock.visibility = if (offline) View.GONE else View.VISIBLE
-        h.btnQuality.visibility = if (offline) View.GONE else View.VISIBLE
         // key row and description are hidden: the key control is on the video itself
         h.upNextRow.visibility = if (offline) View.GONE else View.VISIBLE
         updateKeyLabel()
@@ -385,7 +385,7 @@ class WatchActivity : AppCompatActivity() {
 
     private fun bindDetails(d: VideoDetails) {
         val h = b.header
-        h.title.text = d.item.title
+        if (h.title.text.toString() != d.item.title) h.title.text = d.item.title
         h.meta.text = videoSubtitle(d.item, withChannel = false)
         h.channel.text = d.item.channel
         h.subs.text = if (d.subscribers >= 0) getString(R.string.subscribers, formatCount(d.subscribers)) else ""
@@ -405,12 +405,10 @@ class WatchActivity : AppCompatActivity() {
         }
         h.autoplay.isChecked = Prefs.autoplay
         h.autoplay.setOnCheckedChangeListener { _, on -> Prefs.autoplay = on }
-        h.btnEq.setOnClickListener { EqSheet().show(supportFragmentManager, "eq") }
         h.keyDown.setOnClickListener { changeKey(-1) }
         h.keyUp.setOnClickListener { changeKey(+1) }
         h.keyReset.setOnClickListener { setKey(0) }
         h.btnBlock.setOnClickListener { blockChannel() }
-        h.btnQuality.setOnClickListener { pickQuality() }
         h.btnDownload.setOnClickListener { pickDownload() }
         h.btnShare.setOnClickListener {
             val id = shownId ?: return@setOnClickListener
@@ -496,7 +494,6 @@ class WatchActivity : AppCompatActivity() {
     private fun updateQualityLabel() {
         val height = PlaybackService.instance?.currentHeight ?: 0
         val text = if (height > 0) getString(R.string.quality_value, height) else getString(R.string.quality)
-        b.header.btnQuality.text = text
         b.playerQuality.text = text
     }
 
@@ -518,20 +515,6 @@ class WatchActivity : AppCompatActivity() {
             true
         }
         menu.show()
-    }
-
-    private fun pickQuality() {
-        val heights = details?.heights?.filter { it <= 2160 }?.ifEmpty { null } ?: Prefs.qualities
-        val labels = heights.map { getString(R.string.quality_value, it) }.toTypedArray()
-        val current = heights.indexOf(PlaybackService.instance?.currentHeight ?: Prefs.quality)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.quality)
-            .setSingleChoiceItems(labels, current) { dialog, which ->
-                Prefs.quality = heights[which]
-                PlaybackService.instance?.reloadCurrent()
-                dialog.dismiss()
-            }
-            .show()
     }
 
     private fun pickDownload() {
