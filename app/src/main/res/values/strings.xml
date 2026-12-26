@@ -4,7 +4,26 @@
 
     <!-- navigation -->
     <string name="tab_home">ໜ້າຫຼັກ</string>
-    <string name="tab_library">ດາວໂຫຼດ</string>
+    <string name="tab_library">ຄັງເພງ</string>
+    <string name="tab_downloads">ດາວໂຫຼດ</string>
+    <string name="my_playlists">ເພລິສຂອງຂ້ອຍ</string>
+    <string name="my_playlist">ເພລິສຂອງຂ້ອຍ</string>
+    <string name="no_playlists">ຍັງບໍ່ມີເພລິສ.\nກົດ ⋮ ຢູ່ເພງໃດກໍ່ໄດ້ ແລ້ວເລືອກ \"ເພີ່ມເຂົ້າເພລິສ\".</string>
+    <string name="back_to_playlists">‹  %1$s · %2$d ເພງ</string>
+    <string name="song_count">%1$d ເພງ</string>
+    <string name="play_all">ຫຼິ້ນທັງໝົດ</string>
+    <string name="rename">ປ່ຽນຊື່</string>
+    <string name="delete_playlist">ລຶບເພລິສ “%1$s” ບໍ?</string>
+    <string name="more_options">ຕົວເລືອກ</string>
+    <string name="play_next">ຫຼິ້ນເປັນເພງຕໍ່ໄປ</string>
+    <string name="play_next_done">ຈະຫຼິ້ນເປັນເພງຕໍ່ໄປ</string>
+    <string name="play_next_current">ເພງນີ້ກຳລັງຫຼິ້ນຢູ່</string>
+    <string name="add_to_playlist">ເພີ່ມເຂົ້າເພລິສ</string>
+    <string name="new_playlist">+ ສ້າງເພລິສໃໝ່</string>
+    <string name="playlist_name">ຊື່ເພລິສ</string>
+    <string name="added_to">ເພີ່ມເຂົ້າ “%1$s” ແລ້ວ</string>
+    <string name="already_in">ມີຢູ່ໃນ “%1$s” ແລ້ວ</string>
+    <string name="remove_from_playlist">ເອົາອອກຈາກເພລິສ</string>
     <string name="tab_eq">ອີຄິວ</string>
     <string name="lock_screen">ລັອກໜ້າຈໍ</string>
     <string name="unlock_screen">ແຕະເພື່ອປົດລັອກ</string>
@@ -31,6 +50,15 @@
     <!-- search -->
     <string name="filter_videos">ວິດີໂອ</string>
     <string name="filter_music">ເພງ</string>
+    <string name="filter_all">ທັງໝົດ</string>
+    <string name="filter_playlists">ລາຍການເພງ</string>
+    <string name="playlist">ລາຍການເພງ</string>
+    <string name="playlist_count">ລາຍການເພງ · %1$d ວິດີໂອ</string>
+    <string name="mix_position">Mix ຂອງ YouTube · %1$d/%2$d</string>
+    <string name="list_position">ລາຍການເພງ · %1$d/%2$d</string>
+    <string name="now_playing">ກຳລັງຫຼິ້ນ</string>
+    <string name="clear_search">ລຶບຄຳຄົ້ນຫາ</string>
+    <string name="search_removed">ລຶບອອກຈາກປະຫວັດແລ້ວ</string>
     <string name="no_results">ບໍ່ພົບຫຍັງ</string>
     <string name="near_results">ພົບ “%1$s” ໜ້ອຍ ຫຼື ບໍ່ພົບ · ສະແດງຜົນໃກ້ຄຽງ: “%2$s”</string>
     <string name="error_load">ໂຫຼດບໍ່ໄດ້: %1$s</string>
@@ -146,4 +174,5 @@
     <string name="setting_quality">ຄຸນນະພາບວິດີໂອເລີ່ມຕົ້ນ</string>
     <string name="setting_autoplay">ຫຼິ້ນວິດີໂອຕໍ່ໄປອັດຕະໂນມັດ</string>
     <string name="setting_pip">ຈໍນ້ອຍລອຍ (ພາບຊ້ອນພາບ) ເມື່ອອອກຈາກແອັບ</string>
+    <string name="save">ບັນທຶກ</string>
 </resources>

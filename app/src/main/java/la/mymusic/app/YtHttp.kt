@@ -14,7 +14,13 @@ object YtHttp {
     private val POST_BODY = byteArrayOf(0x78, 0)
     private const val YOUTUBE = "https://www.youtube.com"
 
-    val client: OkHttpClient get() = OkHttpDownloader.instance.client
+    /** Gives up on a dead connection quickly, so the player can reconnect. */
+    val client: OkHttpClient by lazy {
+        OkHttpDownloader.instance.client.newBuilder()
+            .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+    }
 
     fun rangeRequest(url: String, start: Long, endInclusive: Long, requestNumber: Int): Request {
         val builder = Request.Builder()

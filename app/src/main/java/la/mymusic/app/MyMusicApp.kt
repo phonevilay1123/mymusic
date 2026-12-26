@@ -10,6 +10,7 @@ class MyMusicApp : Application() {
         super.onCreate()
         Prefs.init(this)
         DownloadStore.init(this)
+        PlaylistStore.init(this)
         // Lao results and Lao dates ("2 ມື້ກ່ອນ") where YouTube has them.
         NewPipe.init(OkHttpDownloader.instance, Localization("lo", "LA"), ContentCountry("LA"))
     }

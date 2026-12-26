@@ -19,7 +19,15 @@ object Prefs {
 
     var autoplay: Boolean
         get() = sp.getBoolean("autoplay", true)
-        set(v) = sp.edit { putBoolean("autoplay", v) }
+        set(v) {
+            sp.edit { putBoolean("autoplay", v) }
+            PlaybackService.instance?.applyAutoplay()
+        }
+
+    /** Recent searches, newest first. */
+    var searches: List<String>
+        get() = sp.getString("searches", "").orEmpty().split('\n').filter { it.isNotBlank() }
+        set(v) = sp.edit { putString("searches", v.take(20).joinToString("\n")) }
 
     var pip: Boolean
         get() = sp.getBoolean("pip", true)
@@ -57,14 +65,15 @@ object Prefs {
 
     /** Channels checked and found fine: url -> time of the check. */
     var okChannels: Map<String, Long>
-        get() = sp.getStringSet("ok_channels", emptySet()).orEmpty().mapNotNull {
+        // "2": the first version's checks missed YouTube's label, so they do not count.
+        get() = sp.getStringSet("ok_channels2", emptySet()).orEmpty().mapNotNull {
             val parts = it.split('\t', limit = 2)
             parts.getOrNull(1)?.toLongOrNull()?.let { t -> parts[0] to t }
         }.toMap()
         set(v) = sp.edit {
             // keep the newest 3000 so this does not grow forever
             val kept = v.entries.sortedByDescending { it.value }.take(3000)
-            putStringSet("ok_channels", kept.map { "${it.key}\t${it.value}" }.toSet())
+            putStringSet("ok_channels2", kept.map { "${it.key}\t${it.value}" }.toSet())
         }
 
     // Equalizer

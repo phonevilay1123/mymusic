@@ -5,9 +5,11 @@ import android.os.Looper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import org.json.JSONObject
 import org.schabi.newpipe.extractor.NewPipe
 import java.util.concurrent.ConcurrentHashMap
 
@@ -17,15 +19,20 @@ import java.util.concurrent.ConcurrentHashMap
  * Many AI songs never say "AI" in the title, but their uploader ticked YouTube's
  * "altered or synthetic content" box, and the watch page then shows "How this was made:
  * Made with AI". That label is only on the video's own page, not in lists, so this
- * opens one video page per channel in the background, remembers channels that post AI
+ * looks up one video per channel in the background, remembers channels that post AI
  * videos, and removes them from every list on screen. A channel that looked fine is
- * checked again after a few days.
+ * checked again after two weeks.
+ *
+ * Playing always comes first: checks go one at a time, wait while a video is loading, and
+ * stop for a while when YouTube refuses them (too many requests also break playback).
  */
 object AiScanner {
 
-    private const val OK_TTL_MS = 3L * 24 * 60 * 60 * 1000
+    private const val OK_TTL_MS = 14L * 24 * 60 * 60 * 1000
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val gate = Semaphore(3)
+    private val gate = Semaphore(1)
+    @Volatile private var pausedUntil = 0L
+    private var failures = 0
     private val main = Handler(Looper.getMainLooper())
 
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
@@ -74,10 +81,14 @@ object AiScanner {
         save()
     }
 
+    fun isChecked(url: String?) = !url.isNullOrEmpty() &&
+        (aiChannels.containsKey(url) || okChannels.containsKey(url))
+
     /** Checks, in the background, the channels of [items] that were not checked lately. */
     fun scan(items: List<VideoItem>) {
         if (!Prefs.hideAi) return
         val now = System.currentTimeMillis()
+        if (now < pausedUntil) return
         items.distinctBy { it.channelUrl ?: it.channel }.forEach { v ->
             val url = v.channelUrl?.takeIf { it.isNotEmpty() } ?: return@forEach
             if (aiChannels.containsKey(url)) return@forEach
@@ -87,10 +98,19 @@ object AiScanner {
             scope.launch {
                 try {
                     gate.withPermit {
-                        when (madeWithAi(v.id)) {
+                        delay(500)
+                        while (PlaybackService.loading) delay(500)
+                        if (System.currentTimeMillis() < pausedUntil) return@withPermit
+                        val ai = madeWithAi(v.id)
+                        when (ai) {
                             true -> markAi(url, v.channel)
                             false -> { okChannels[url] = System.currentTimeMillis(); save() }
                             null -> Unit // network error: try again next time
+                        }
+                        failures = if (ai == null) failures + 1 else 0
+                        if (failures >= 3) {
+                            failures = 0
+                            pausedUntil = System.currentTimeMillis() + 15 * 60_000
                         }
                     }
                 } finally {
@@ -102,11 +122,19 @@ object AiScanner {
 
     /** Blocking. True when YouTube labels the video "Made with AI"; null when it could not tell. */
     fun madeWithAi(videoId: String): Boolean? = runCatching {
-        val page = NewPipe.getDownloader().get(
-            "https://www.youtube.com/watch?v=$videoId&hl=en&gl=US&bpctr=9999999999&has_verified=1",
-            mapOf("Accept-Language" to listOf("en-US,en;q=0.9")),
-        ).responseBody()
-        if (!page.contains("ytInitialData")) return@runCatching null
+        // The page's data without the page itself: about a quarter of the size.
+        val body = JSONObject()
+            .put("context", JSONObject().put("client", JSONObject()
+                .put("clientName", "WEB").put("clientVersion", "2.20251210.01.00")
+                .put("hl", "en").put("gl", "US")))
+            .put("videoId", videoId)
+        val r = NewPipe.getDownloader().post(
+            "https://www.youtube.com/youtubei/v1/next?prettyPrint=false",
+            mapOf("Content-Type" to listOf("application/json")),
+            body.toString().toByteArray(),
+        )
+        val page = r.responseBody()
+        if (r.responseCode() != 200 || !page.contains("\"contents\"")) return@runCatching null
         labelled(page)
     }.getOrNull()
 

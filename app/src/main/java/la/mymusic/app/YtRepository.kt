@@ -7,6 +7,8 @@ import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.kiosk.KioskInfo
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
@@ -31,6 +33,8 @@ data class VideoItem(
     val uploaded: String?,
     val isLive: Boolean,
     val channelUrl: String? = null,
+    val playlistUrl: String? = null,   // set when this row is a playlist or mix, not one video
+    val playlistCount: Long = -1,
 )
 
 data class VideoDetails(
@@ -39,7 +43,6 @@ data class VideoDetails(
     val descriptionHtml: String,
     val likes: Long,
     val subscribers: Long,
-    val related: List<VideoItem>,
     val heights: List<Int>,
 )
 
@@ -50,6 +53,17 @@ data class PlayableStreams(
     val hlsUrl: String?,     // live streams
     val height: Int,
 )
+
+/** What a search shows. */
+enum class SearchKind(val label: Int, val filter: String) {
+    ALL(R.string.filter_all, "all"),
+    VIDEOS(R.string.filter_videos, YoutubeSearchQueryHandlerFactory.VIDEOS),
+    SONGS(R.string.filter_music, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS),
+    PLAYLISTS(R.string.filter_playlists, YoutubeSearchQueryHandlerFactory.PLAYLISTS),
+}
+
+/** Songs to play one after another, in the order they are shown. */
+class SongList(val title: String, val isMix: Boolean, val items: List<VideoItem>, val url: String?, val next: Page?)
 
 class Paged(val items: List<VideoItem>, val next: Page?)
 
@@ -97,12 +111,21 @@ object YtRepository {
     /** Search results, plus the other query used when the original found little. */
     class SearchResult(val page: Paged, val handler: SearchQueryHandler, val nearQuery: String?)
 
+    /** Every video seen in a list, so the queue can show its length, views and channel. */
+    private val seen = object : LinkedHashMap<String, VideoItem>(256, 0.75f, true) {
+        override fun removeEldestEntry(e: Map.Entry<String, VideoItem>) = size > 1500
+    }
+    fun known(id: String): VideoItem? = synchronized(seen) { seen[id] }
+    private fun remember(v: VideoItem) = synchronized(seen) {
+        // Mixes know less (no views, no date) than other lists: keep the fuller entry.
+        val old = seen[v.id]
+        if (old == null || v.views >= 0 || old.views < 0) seen[v.id] = v
+    }
+
     private class Raw(val items: List<VideoItem>, val next: Page?, val handler: SearchQueryHandler, val suggestion: String?)
 
-    private fun searchRaw(query: String, music: Boolean): Raw {
-        val filter = if (music) YoutubeSearchQueryHandlerFactory.MUSIC_SONGS
-        else YoutubeSearchQueryHandlerFactory.VIDEOS
-        val handler = yt.searchQHFactory.fromQuery(query, listOf(filter), "")
+    private fun searchRaw(query: String, kind: SearchKind): Raw {
+        val handler = yt.searchQHFactory.fromQuery(query, listOf(kind.filter), "")
         val info = SearchInfo.getInfo(yt, handler)
         var items = info.relatedItems.mapNotNull(::toItem)
         var next = info.nextPage
@@ -117,36 +140,31 @@ object YtRepository {
     }
 
     /**
-     * Like [search], but when the query finds nothing (or almost nothing) it also shows
+     * Like [search], but when the query finds nothing it shows
      * results for something close: YouTube's "did you mean", the other filter, typing
      * suggestions, then the query with its last words dropped.
      */
-    suspend fun searchNear(query: String, music: Boolean): SearchResult = withContext(Dispatchers.IO) {
-        val first = searchRaw(query, music)
-        if (first.items.size >= 3) return@withContext SearchResult(Paged(first.items, first.next), first.handler, null)
+    suspend fun searchNear(query: String, kind: SearchKind): SearchResult = withContext(Dispatchers.IO) {
+        val first = searchRaw(query, kind)
+        if (first.items.isNotEmpty()) return@withContext SearchResult(Paged(first.items, first.next), first.handler, null)
 
-        val tried = mutableSetOf(query.lowercase() to music)
+        val tried = mutableSetOf(query.lowercase() to kind)
         val alternatives = sequence {
-            first.suggestion?.let { yield(it to music) }
-            if (music) yield(query to false)
+            first.suggestion?.let { yield(it to kind) }
+            if (kind != SearchKind.ALL) yield(query to SearchKind.ALL)
             runCatching { yt.suggestionExtractor.suggestionList(query) }.getOrDefault(emptyList())
-                .take(3).forEach { yield(it to music) }
+                .take(3).forEach { yield(it to kind) }
             val words = query.split(Regex("\\s+")).filter { it.isNotBlank() }
-            for (n in words.size - 1 downTo 1) yield(words.take(n).joinToString(" ") to music)
-            if (words.size > 1) yield(words.maxBy { it.length } to music)
+            for (n in words.size - 1 downTo 1) yield(words.take(n).joinToString(" ") to kind)
+            if (words.size > 1) yield(words.maxBy { it.length } to kind)
         }
         var attempts = 0
         for ((q, m) in alternatives) {
             if (!tried.add(q.lowercase() to m)) continue
             if (++attempts > 6) break
             val r = runCatching { searchRaw(q, m) }.getOrNull() ?: continue
-            val seen = first.items.mapTo(HashSet()) { it.id }
-            val extra = r.items.filter { it.id !in seen }
-            if (extra.isEmpty()) continue
-            return@withContext if (first.items.isEmpty())
-                SearchResult(Paged(extra, r.next), r.handler, q)
-            else
-                SearchResult(Paged(first.items + extra, r.next), r.handler, q)
+            if (r.items.isEmpty()) continue
+            return@withContext SearchResult(Paged(r.items, r.next), r.handler, q)
         }
         SearchResult(Paged(first.items, first.next), first.handler, null)
     }
@@ -162,6 +180,12 @@ object YtRepository {
     }
 
     private fun toItem(item: InfoItem): VideoItem? {
+        if (item is PlaylistInfoItem) return VideoItem(
+            id = item.url, title = item.name, channel = item.uploaderName.orEmpty(),
+            thumbnail = item.thumbnails.maxByOrNull { it.height }?.url, avatar = null,
+            durationSec = 0, views = -1, uploaded = null, isLive = false,
+            channelUrl = item.uploaderUrl, playlistUrl = item.url, playlistCount = item.streamCount,
+        ).takeUnless { ContentFilter.hides(it.title, it.channel, it.channelUrl, null) }
         if (item !is StreamInfoItem) return null
         val id = runCatching { yt.streamLHFactory.getId(item.url) }.getOrNull() ?: return null
         if (item.isShortFormContent) return null
@@ -175,17 +199,72 @@ object YtRepository {
             avatar = item.uploaderAvatars.maxByOrNull { it.height }?.url,
             durationSec = item.duration,
             views = item.viewCount,
-            uploaded = item.textualUploadDate,
+            uploaded = laoDate(item.textualUploadDate),
             isLive = item.streamType == StreamType.LIVE_STREAM ||
                 item.streamType == StreamType.AUDIO_LIVE_STREAM,
             channelUrl = item.uploaderUrl,
-        )
+        ).also(::remember)
+    }
+
+    private val dateUnits = listOf(
+        "sec" to "ວິນາທີ", "min" to "ນາທີ", "hour" to "ຊົ່ວໂມງ", "hr" to "ຊົ່ວໂມງ", "day" to "ມື້",
+        "week" to "ອາທິດ", "wk" to "ອາທິດ", "mo" to "ເດືອນ", "year" to "ປີ", "yr" to "ປີ",
+    )
+    private val agoText = Regex("(\\d+)\\s*([a-z]+)\\.? ago", RegexOption.IGNORE_CASE)
+
+    /** "3 months ago" -> "3 ເດືອນກ່ອນ" (YouTube only sends these in English to this app). */
+    fun laoDate(text: String?): String? {
+        val m = agoText.find(text ?: return null) ?: return text
+        val unit = dateUnits.firstOrNull { m.groupValues[2].lowercase().startsWith(it.first) } ?: return text
+        return "${m.groupValues[1]} ${unit.second}ກ່ອນ"
+    }
+
+    // ---------- what plays next ----------
+
+    /** YouTube's own Mix for a video, in YouTube's order (the video itself comes first). */
+    private fun mix(id: String): SongList {
+        val url = "https://www.youtube.com/watch?v=$id&list=RD$id"
+        val info = PlaylistInfo.getInfo(yt, url)
+        return SongList(info.name.orEmpty(), true, songs(info.relatedItems), url, info.nextPage)
+    }
+
+    private fun songs(items: List<InfoItem>) =
+        items.mapNotNull(::toItem).filter { it.playlistUrl == null && !it.isLive }.distinctBy { it.id }
+
+    /**
+     * Blocking. What to play after [id]: songs get YouTube's Mix, other videos its
+     * "up next" suggestions. The same list is shown on screen and played, in this order.
+     */
+    fun upNext(id: String): SongList {
+        val info = streamInfo(id)
+        val related = songs(info.relatedItems).filter { it.id != id }
+        val isSong = info.category.equals("Music", true) || info.category.isNullOrEmpty() ||
+            info.relatedItems.any { it is PlaylistInfoItem }
+        if (isSong || related.isEmpty()) {
+            runCatching { mix(id) }.getOrNull()?.takeIf { it.items.size > 1 }?.let { return it }
+        }
+        return SongList("", false, related, null, null)
+    }
+
+    suspend fun playlist(url: String): SongList = withContext(Dispatchers.IO) {
+        val info = PlaylistInfo.getInfo(yt, url)
+        SongList(info.name.orEmpty(), "list=RD" in url, songs(info.relatedItems), url, info.nextPage)
+    }
+
+    /** Blocking. The next part of a playlist or mix. */
+    fun playlistMore(url: String, page: Page): Pair<List<VideoItem>, Page?> {
+        val p = PlaylistInfo.getMoreItems(yt, url, page)
+        return songs(p.items) to p.nextPage
     }
 
     // ---------- one video ----------
 
     private const val INFO_TTL_MS = 3L * 60 * 60 * 1000
-    private val infoCache = ConcurrentHashMap<String, Pair<StreamInfo, Long>>()
+    private val infoCache: MutableMap<String, Pair<StreamInfo, Long>> = java.util.Collections.synchronizedMap(
+        object : LinkedHashMap<String, Pair<StreamInfo, Long>>(64, 0.75f, true) {
+            override fun removeEldestEntry(e: Map.Entry<String, Pair<StreamInfo, Long>>) = size > 40
+        }
+    )
     private val locks = ConcurrentHashMap<String, Any>()
 
     /** Blocking. Shared by the UI and the player so a video is only fetched once. */
@@ -206,8 +285,39 @@ object YtRepository {
         }
     }
 
+    /** Forget the links of a video, so the next try gets new ones. */
     fun invalidate(id: String) {
         infoCache.remove(id)
+        playCache.remove(id)
+    }
+
+    private val playCache: MutableMap<String, Pair<StreamInfo, Long>> = java.util.Collections.synchronizedMap(
+        object : LinkedHashMap<String, Pair<StreamInfo, Long>>(64, 0.75f, true) {
+            override fun removeEldestEntry(e: Map.Entry<String, Pair<StreamInfo, Long>>) = size > 40
+        }
+    )
+
+    /** Videos whose links were refused: play them through NewPipeExtractor's client instead. */
+    private val useOtherClient = ConcurrentHashMap.newKeySet<String>()
+    fun switchClient(id: String) { useOtherClient += id }
+
+    /**
+     * Blocking. The streams to play or download. Since December 2026 YouTube cuts off the
+     * links NewPipeExtractor gets after ~1 MB (HTTP 403) for many songs. [ClientFallback]'s
+     * links work to the end and take one quick request, so they come first.
+     */
+    fun playInfo(id: String): StreamInfo {
+        if (id in useOtherClient) return streamInfo(id)
+        synchronized(locks.getOrPut("play:$id") { Any() }) {
+            playCache[id]?.let { (info, time) ->
+                if (System.currentTimeMillis() - time < INFO_TTL_MS) return info
+            }
+            ClientFallback.streamInfo(id)?.let {
+                playCache[id] = it to System.currentTimeMillis()
+                return it
+            }
+        }
+        return streamInfo(id)
     }
 
     suspend fun details(id: String): VideoDetails = withContext(Dispatchers.IO) {
@@ -233,16 +343,9 @@ object YtRepository {
             descriptionHtml = info.description.content(),
             likes = info.likeCount,
             subscribers = info.uploaderSubscriberCount,
-            related = info.relatedItems.mapNotNull(::toItem),
             heights = videoCandidates(info).map { it.height }.distinct().sortedDescending(),
         )
     }
-
-    fun thumbnailOf(info: StreamInfo): String? = info.thumbnails.maxByOrNull { it.height }?.url
-
-    fun nextRelatedId(id: String, exclude: Set<String>): String? =
-        streamInfo(id).relatedItems.mapNotNull(::toItem)
-            .firstOrNull { !it.isLive && it.id !in exclude }?.id
 
     // ---------- stream selection ----------
 

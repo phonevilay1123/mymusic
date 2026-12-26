@@ -60,7 +60,9 @@ class WatchActivity : AppCompatActivity() {
     private val controller: MediaController?
         get() = controllerFuture?.takeIf { it.isDone && !it.isCancelled }?.let { runCatching { it.get() }.getOrNull() }
 
-    private val related = VideoAdapter(compact = true) { play(Media.online(it)) }
+    /** The player's own queue: what is listed is what plays next, in this order. */
+    private val related = VideoAdapter(compact = true, isQueue = true) { v -> playFromQueue(v) }
+    private var playlistJob: Job? = null
     private var pending: MediaItem? = null      // to start once the player is connected
     private var shownId: String? = null         // video whose details are on the page
     private var details: VideoDetails? = null
@@ -100,7 +102,7 @@ class WatchActivity : AppCompatActivity() {
 
         setupPlayerView()
         setupHeader()
-        pending = itemFromIntent(intent)
+        if (savedInstanceState == null) open(intent)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -139,9 +141,60 @@ class WatchActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        itemFromIntent(intent)?.let { item ->
-            if (controller != null) play(item) else pending = item
+        open(intent)
+    }
+
+    private fun open(intent: Intent) {
+        intent.getStringExtra(EXTRA_PLAYLIST)?.let { openPlaylist(it); return }
+        intent.getStringExtra(EXTRA_MY_PLAYLIST)?.let { id ->
+            val l = PlaylistStore.get(id) ?: return
+            pendingStart = intent.getIntExtra(EXTRA_START, 0).coerceIn(0, (l.items.size - 1).coerceAtLeast(0))
+            if (l.items.isNotEmpty()) pendingList = SongList(l.name, false, l.items, null, null)
+            startPending()
+            return
         }
+        itemFromIntent(intent)?.let(::play)
+    }
+
+    /** Loads a playlist or mix and plays it from the top, in its own order. */
+    private fun openPlaylist(url: String) {
+        playlistJob?.cancel()
+        b.header.error.visibility = View.GONE
+        b.loading.visibility = View.VISIBLE
+        playlistJob = lifecycleScope.launch {
+            try {
+                val list = YtRepository.playlist(url)
+                if (list.items.isEmpty()) throw java.io.IOException(getString(R.string.no_results))
+                pendingList = list
+                pendingStart = 0
+                startPending()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                b.loading.visibility = View.GONE
+                b.header.error.text = getString(R.string.error_load, ErrorText.of(this@WatchActivity, e))
+                b.header.error.visibility = View.VISIBLE
+            }
+        }
+    }
+
+    private var pendingList: SongList? = null
+    private var pendingStart = 0
+
+    /** Starts what was asked for, once the player is connected. */
+    private fun startPending() {
+        val c = controller ?: return
+        pendingList?.let { list ->
+            pendingList = null
+            pending = null
+            PlaybackService.startingList = list
+            c.setMediaItems(list.items.map(Media::online), pendingStart, 0)
+            c.prepare()
+            c.play()
+            show(Media.online(list.items[pendingStart]))
+            return
+        }
+        pending?.let { pending = null; play(it) }
     }
 
     private fun itemFromIntent(intent: Intent): MediaItem? {
@@ -172,9 +225,9 @@ class WatchActivity : AppCompatActivity() {
             b.playerView.player = c
             setVideoEnabled(c, true)
             c.addListener(listener)
-            val item = pending
-            pending = null
-            if (item != null) play(item) else c.currentMediaItem?.let { show(it) }
+            if (pending != null || pendingList != null) startPending()
+            else if (playlistJob?.isActive != true) c.currentMediaItem?.let { show(it) }
+            showQueue()
         }, MoreExecutors.directExecutor())
     }
 
@@ -200,36 +253,78 @@ class WatchActivity : AppCompatActivity() {
     private fun play(item: MediaItem) {
         val c = controller ?: run { pending = item; return }
         if (c.currentMediaItem?.mediaId != item.mediaId) {
+            playlistJob?.cancel()
+            PlaybackService.startingList = null
             c.setMediaItem(item)
             c.prepare()
-            // The service looks up the streams first; start playing once the item is in.
-            startWhenLoaded = item.mediaId
+        } else if (c.playbackState == Player.STATE_IDLE) {
+            c.prepare()     // it had failed: tapping it again tries again
         }
         c.play()
         show(item)
         b.scroll.scrollTo(0, 0)
     }
 
-    private var startWhenLoaded: String? = null
+    /** A song in the mix: jump to it and keep the mix. Another video: start fresh from it. */
+    private fun playFromQueue(v: VideoItem) {
+        val c = controller ?: return
+        // The list shows the current song and what follows.
+        val index = (c.currentMediaItemIndex until c.mediaItemCount)
+            .firstOrNull { c.getMediaItemAt(it).mediaId == v.id }
+        if (index == null || PlaybackService.instance?.queueKind == PlaybackService.QueueKind.RELATED) {
+            play(Media.online(v))
+            return
+        }
+        if (index != c.currentMediaItemIndex) c.seekTo(index, 0)
+        if (c.playbackState == Player.STATE_IDLE) c.prepare()
+        c.play()
+        b.scroll.scrollTo(0, 0)
+    }
+
+    /** Lists the current song and everything after it. */
+    private fun showQueue() {
+        val c = controller ?: return
+        val h = b.header
+        val index = c.currentMediaItemIndex
+        val service = PlaybackService.instance
+        val list = service?.queueKind ?: PlaybackService.QueueKind.RELATED
+        val offline = c.currentMediaItem?.mediaId.orEmpty().startsWith(PlaybackService.DOWNLOAD_PREFIX)
+        val isList = list != PlaybackService.QueueKind.RELATED
+        val from = if (isList) index else index + 1
+        val rows = if (offline || c.mediaItemCount == 0) emptyList()
+        else (from until c.mediaItemCount).map { Media.row(c.getMediaItemAt(it)) }
+        related.playingId = c.currentMediaItem?.mediaId
+        related.submit(rows)
+        if (isList && c.mediaItemCount > 1) {
+            h.queueTitle.text = service?.queueTitle?.ifBlank { null } ?: getString(R.string.playlist)
+            h.queueCount.text = getString(
+                if (list == PlaybackService.QueueKind.MIX) R.string.mix_position else R.string.list_position,
+                index + 1, c.mediaItemCount,
+            )
+            h.queueCount.visibility = View.VISIBLE
+        } else {
+            h.queueTitle.setText(R.string.up_next)
+            h.queueCount.visibility = View.GONE
+        }
+    }
 
     private val listener = object : Player.Listener {
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
-            val c = controller ?: return
-            if (startWhenLoaded != null && c.currentMediaItem?.mediaId == startWhenLoaded) {
-                startWhenLoaded = null
-                if (!c.playWhenReady) c.play()
-            }
+            showQueue()
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             mediaItem?.let { show(it) }
+            showQueue()
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            // The player is already trying again (new links, or waiting for the network).
+            if (PlaybackService.instance?.recovering == true) return
             val reason = ErrorText.of(this@WatchActivity, error)
             Toast.makeText(this@WatchActivity, getString(R.string.error_play, reason), Toast.LENGTH_LONG).show()
             // Usually means YouTube changed something: look for a fixed build right away.
-            Updater.onPlaybackBroken(this@WatchActivity, lifecycleScope)
+            if (!ErrorText.isNetwork(error)) Updater.onPlaybackBroken(this@WatchActivity, lifecycleScope)
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
@@ -258,22 +353,20 @@ class WatchActivity : AppCompatActivity() {
         h.btnLike.text = getString(R.string.like)
         h.error.visibility = View.GONE
         h.aiWarning.visibility = View.GONE
-        related.submit(emptyList())
-
         val offline = id.startsWith(PlaybackService.DOWNLOAD_PREFIX)
         h.btnDownload.visibility = if (offline) View.GONE else View.VISIBLE
         h.btnBlock.visibility = if (offline) View.GONE else View.VISIBLE
         h.btnQuality.visibility = if (offline) View.GONE else View.VISIBLE
         // key row and description are hidden: the key control is on the video itself
         h.upNextRow.visibility = if (offline) View.GONE else View.VISIBLE
+        updateKeyLabel()
         if (offline) {
             h.meta.text = getString(R.string.offline)
             return
         }
         updateQualityLabel()
-        updateKeyLabel()
 
-        h.loading.visibility = View.VISIBLE
+        b.loading.visibility = View.VISIBLE
         detailsJob = lifecycleScope.launch {
             try {
                 val d = YtRepository.details(id)
@@ -284,9 +377,8 @@ class WatchActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 h.error.text = getString(R.string.error_load, ErrorText.of(this@WatchActivity, e))
                 h.error.visibility = View.VISIBLE
-                Updater.onPlaybackBroken(this@WatchActivity, lifecycleScope)
             } finally {
-                h.loading.visibility = View.GONE
+                if (shownId == id) b.loading.visibility = View.GONE
             }
         }
     }
@@ -303,7 +395,6 @@ class WatchActivity : AppCompatActivity() {
         h.aiWarning.setText(R.string.ai_warning)
         checkAiLabel(d)
         h.description.text = HtmlCompat.fromHtml(d.descriptionHtml, HtmlCompat.FROM_HTML_MODE_COMPACT)
-        related.submit(d.related)
     }
 
     private fun setupHeader() {
@@ -374,7 +465,10 @@ class WatchActivity : AppCompatActivity() {
     /** Reads YouTube's "Made with AI" label for this video; hides its channel from lists when set. */
     private fun checkAiLabel(d: VideoDetails) {
         if (d.item.id.isEmpty()) return
+        if (AiScanner.isChecked(d.item.channelUrl) && !AiScanner.isAiChannel(d.item.channelUrl, d.item.channel)) return
         lifecycleScope.launch {
+            delay(5000)     // let the video start first
+            if (shownId != d.item.id) return@launch
             val labelled = withContext(Dispatchers.IO) { AiScanner.madeWithAi(d.item.id) } == true
             if (!labelled || shownId != d.item.id) return@launch
             b.header.aiWarning.setText(R.string.ai_labelled)
@@ -391,11 +485,10 @@ class WatchActivity : AppCompatActivity() {
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.block_channel) { _, _ ->
                 Prefs.blockedChannels = Prefs.blockedChannels + (d.item.channelUrl.orEmpty() to name)
-                related.submit(related.items.filterNot { it.channel == name })
                 AiScanner.notifyHidden(d.item.channelUrl.orEmpty(), name)
                 Toast.makeText(this, getString(R.string.blocked, name), Toast.LENGTH_SHORT).show()
                 // Move on to something else, like "Not interested" does.
-                related.items.firstOrNull()?.let { play(Media.online(it)) }
+                controller?.let { it.seekToNextMediaItem(); it.play() }
             }
             .show()
     }
@@ -751,11 +844,31 @@ class WatchActivity : AppCompatActivity() {
         private const val EXTRA_CHANNEL = "channel"
         private const val EXTRA_THUMB = "thumb"
         private const val EXTRA_DOWNLOAD = "download"
+        private const val EXTRA_PLAYLIST = "playlist"
+        private const val EXTRA_MY_PLAYLIST = "my_playlist"
+        private const val EXTRA_START = "start"
+
+        /** Plays one of the user's own playlists, from song number [start]. */
+        fun openMyPlaylist(context: Context, id: String, start: Int) {
+            context.startActivity(
+                Intent(context, WatchActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(EXTRA_MY_PLAYLIST, id).putExtra(EXTRA_START, start)
+            )
+        }
         private const val UNLOCK_NONE = 0
         private const val UNLOCK_PORTRAIT = 1
         private const val UNLOCK_LANDSCAPE = 2
 
         fun open(context: Context, v: VideoItem) {
+            if (v.playlistUrl != null) {
+                context.startActivity(
+                    Intent(context, WatchActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        .putExtra(EXTRA_PLAYLIST, v.playlistUrl)
+                )
+                return
+            }
             context.startActivity(
                 Intent(context, WatchActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)

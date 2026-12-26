@@ -15,6 +15,18 @@ import org.schabi.newpipe.extractor.exceptions.YoutubeMusicPremiumContentExcepti
 
 /** Turns YouTube / player errors into a short Lao explanation the user can act on. */
 object ErrorText {
+    private fun causes(e: Throwable?) = generateSequence(e) { it.cause }.take(12)
+
+    /** The connection failed, not the video: worth trying again by itself. */
+    fun isNetwork(error: Throwable?): Boolean = causes(error).any {
+        it is java.net.UnknownHostException || it is java.net.SocketException ||
+            it is java.net.SocketTimeoutException || it is java.io.InterruptedIOException ||
+            it is javax.net.ssl.SSLException || it is java.net.ProtocolException
+    }
+
+    /** YouTube said no to this video: trying again will not help. */
+    fun isFinal(error: Throwable?): Boolean = causes(error).any { it is ContentNotAvailableException }
+
     fun of(ctx: Context, error: Throwable?): String {
         var e = error
         var raw: String? = null

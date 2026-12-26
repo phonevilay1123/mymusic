@@ -71,6 +71,11 @@ android {
     }
 }
 
+// Do not let a slightly newer Kotlin in an extractor update stop the automatic daily build.
+kotlin {
+    compilerOptions { freeCompilerArgs.add("-Xskip-metadata-version-check") }
+}
+
 dependencies {
     // Update this when YouTube breaks playback: https://github.com/TeamNewPipe/NewPipeExtractor/releases
     implementation("com.github.TeamNewPipe:NewPipeExtractor:${providers.gradleProperty("extractorVersion").get()}")

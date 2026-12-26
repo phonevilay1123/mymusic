@@ -6,24 +6,20 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import org.schabi.newpipe.extractor.Image
-import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.ServiceList
-import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.services.youtube.ItagItem
-import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.Description
 import org.schabi.newpipe.extractor.stream.StreamInfo
-import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.stream.VideoStream
 
 /**
- * Second way to load a video when NewPipeExtractor gets "UNPLAYABLE" (YouTube refuses its
- * client for e.g. every "made for kids" video). Asks YouTube again as its YouTube Studio
- * iOS app, which still answers for those videos with direct stream links.
+ * Loads a video the way YouTube's Studio app for iOS does. Its stream links play to the end,
+ * also for "made for kids" videos that NewPipeExtractor cannot open. Used first for playing
+ * and downloading (see YtRepository.playInfo).
  *
  * The stream links only work with the same User-Agent: see [userAgentFor].
  */
@@ -157,21 +153,8 @@ object ClientFallback {
         info.audioStreams = audio
         info.videoOnlyStreams = videoOnly
         info.videoStreams = muxed
-        info.relatedItems = related(id, info.uploaderName)
+        // No "up next" list here: YtRepository.upNext uses the video's Mix instead.
         Log.i(TAG, "Loaded $id with ${c.name}: ${audio.size} audio, ${videoOnly.size} video")
         return info
-    }
-
-    /** These answers carry no "up next" list: use other videos from the same channel. */
-    private fun related(id: String, channel: String?): List<InfoItem> {
-        if (channel.isNullOrBlank()) return emptyList()
-        return runCatching {
-            val yt = ServiceList.YouTube
-            val handler = yt.searchQHFactory.fromQuery(
-                channel, listOf(YoutubeSearchQueryHandlerFactory.VIDEOS), "",
-            )
-            SearchInfo.getInfo(yt, handler).relatedItems
-                .filter { it is StreamInfoItem && !it.url.contains(id) }
-        }.getOrDefault(emptyList())
     }
 }

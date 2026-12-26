@@ -29,6 +29,17 @@
             app:show_shuffle_button="false"
             app:show_subtitle_button="true" />
 
+        <!-- Loading bar, on the bottom edge of the video -->
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/loading"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:indeterminate="true"
+            android:visibility="gone"
+            app:trackColor="#40FFFFFF"
+            app:trackThickness="3dp" />
+
         <TextView
             android:id="@+id/seekHintLeft"
             android:layout_width="96dp"

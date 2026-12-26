@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupMenu
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -18,13 +19,16 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import com.google.android.material.chip.Chip
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.withContext
 import la.mymusic.app.databinding.FragmentListBinding
 import la.mymusic.app.databinding.ItemVideoCompactBinding
 import java.io.File
 
-/** Downloaded videos and songs; they play without internet. */
+/** Downloads (they play without internet) and the user's playlists. */
 class LibraryFragment : Fragment() {
 
     private var _b: FragmentListBinding? = null
@@ -37,20 +41,90 @@ class LibraryFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        b.chipScroll.visibility = View.GONE
+        listOf(R.string.tab_downloads, R.string.my_playlists).forEachIndexed { i, label ->
+            b.chips.addView(Chip(requireContext()).apply {
+                id = View.generateViewId()
+                isCheckedIconVisible = false
+                text = getString(label)
+                isCheckable = true
+                setOnClickListener { isChecked = true; openList = null; showPlaylists = i == 1; render() }
+            })
+        }
+        b.chips.isSingleSelection = true
+        (b.chips.getChildAt(if (showPlaylists) 1 else 0) as Chip).isChecked = true
+        b.nearHint.setOnClickListener { openList = null; render() }
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, back)
         b.swipe.isEnabled = false
         b.list.layoutManager = requireContext().feedLayoutManager(compact = true)
-        b.list.adapter = adapter
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                DownloadStore.entries.collect { list ->
-                    adapter.items = list
-                    b.status.text = getString(R.string.no_downloads)
-                    b.status.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+                combine(DownloadStore.entries, PlaylistStore.lists) { d, _ -> d }.collect {
+                    adapter.items = it
+                    render()
                 }
             }
         }
+    }
+
+    private var showPlaylists = false
+    private var openList: String? = null        // the playlist whose songs are shown
+    private val listAdapter = ListAdapter()
+    private val songAdapter = VideoAdapter(compact = true) { v ->
+        val id = openList ?: return@VideoAdapter
+        val index = PlaylistStore.get(id)?.items?.indexOfFirst { it.id == v.id } ?: return@VideoAdapter
+        WatchActivity.openMyPlaylist(requireContext(), id, index.coerceAtLeast(0))
+    }
+
+    private val back = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { openList = null; render() }
+    }
+
+    override fun onHiddenChanged(hidden: Boolean) {
+        back.isEnabled = !hidden && openList != null
+    }
+
+    private fun render() {
+        if (_b == null) return
+        val open = openList?.let(PlaylistStore::get)
+        if (open == null) openList = null
+        back.isEnabled = open != null && !isHidden
+        val next: RecyclerView.Adapter<*> = when {
+            !showPlaylists -> adapter
+            open == null -> listAdapter
+            else -> songAdapter
+        }
+        if (open != null) {
+            b.nearHint.text = getString(R.string.back_to_playlists, open.name, open.items.size)
+            songAdapter.removeFrom = open.id
+            songAdapter.submit(open.items)
+        } else {
+            listAdapter.items = PlaylistStore.lists.value
+        }
+        b.nearHint.visibility = if (open != null) View.VISIBLE else View.GONE
+        if (b.list.adapter !== next) b.list.adapter = next
+        b.status.setText(if (showPlaylists) R.string.no_playlists else R.string.no_downloads)
+        b.status.visibility = if (next.itemCount == 0) View.VISIBLE else View.GONE
+    }
+
+    private fun showListMenu(anchor: View, l: MyPlaylist) {
+        PopupMenu(requireContext(), anchor).apply {
+            menu.add(0, 1, 0, R.string.play_all)
+            menu.add(0, 2, 1, R.string.rename)
+            menu.add(0, 3, 2, R.string.delete)
+            setOnMenuItemClickListener {
+                when (it.itemId) {
+                    1 -> if (l.items.isNotEmpty()) WatchActivity.openMyPlaylist(requireContext(), l.id, 0)
+                    2 -> SongMenu.askName(requireContext(), R.string.rename, l.name) { n -> PlaylistStore.rename(l.id, n) }
+                    3 -> MaterialAlertDialogBuilder(requireContext())
+                        .setMessage(getString(R.string.delete_playlist, l.name))
+                        .setPositiveButton(R.string.delete) { _, _ -> PlaylistStore.delete(l.id) }
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
+                }
+                true
+            }
+        }.show()
     }
 
     private fun play(e: DownloadEntry) {
@@ -110,6 +184,34 @@ class LibraryFragment : Fragment() {
     }
 
     private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+
+    /** The user's playlists, one row each. */
+    inner class ListAdapter : RecyclerView.Adapter<Adapter.H>() {
+        var items: List<MyPlaylist> = emptyList()
+            set(value) {
+                field = value
+                @Suppress("NotifyDataSetChanged")
+                notifyDataSetChanged()
+            }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = adapter.onCreateViewHolder(parent, viewType)
+
+        override fun getItemCount() = items.size
+
+        override fun onBindViewHolder(holder: Adapter.H, position: Int) {
+            val l = items[position]
+            with(holder.b) {
+                thumb.load(l.items.firstOrNull()?.thumbnail)
+                title.text = l.name
+                subtitle.text = getString(R.string.song_count, l.items.size)
+                duration.visibility = View.GONE
+                progress.visibility = View.GONE
+                more.visibility = View.VISIBLE
+                more.setOnClickListener { showListMenu(it, l) }
+                root.setOnClickListener { openList = l.id; render() }
+            }
+        }
+    }
 
     inner class Adapter : RecyclerView.Adapter<Adapter.H>() {
         var items: List<DownloadEntry> = emptyList()

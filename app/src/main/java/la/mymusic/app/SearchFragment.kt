@@ -25,11 +25,11 @@ class SearchFragment : Fragment() {
     private var _b: FragmentListBinding? = null
     private val b get() = _b!!
 
-    private var music = false
-    private val bigAdapter = VideoAdapter(compact = false, ::open)
-    private val smallAdapter = VideoAdapter(compact = true, ::open)
-    private val adapter get() = if (music) smallAdapter else bigAdapter
-    private val suggestionAdapter = SuggestionAdapter { q ->
+    private var kind = SearchKind.ALL
+    // Small rows: seven or so results fit on the screen instead of two.
+    private val adapter = VideoAdapter(compact = true, onClick = ::open)
+    private val suggestionAdapter = SuggestionAdapter(onLongClick = ::forget) { q ->
+        showSuggestions = false
         b.searchInput.setText(q)
         b.searchInput.setSelection(q.length)
         search(q)
@@ -53,24 +53,22 @@ class SearchFragment : Fragment() {
         b.btnBack.setOnClickListener { parentFragmentManager.popBackStack() }
         b.swipe.isEnabled = false
 
-        b.list.layoutManager = requireContext().feedLayoutManager(compact = music)
+        b.list.layoutManager = requireContext().feedLayoutManager(compact = true)
         b.list.adapter = adapter
         b.list.onNearEnd(::loadMore)
         b.suggestions.layoutManager = LinearLayoutManager(requireContext())
         b.suggestions.adapter = suggestionAdapter
 
-        listOf(false to R.string.filter_videos, true to R.string.filter_music).forEach { (isMusic, label) ->
+        SearchKind.entries.forEach { k ->
             b.chips.addView(Chip(requireContext()).apply {
                 id = View.generateViewId()
                 isCheckedIconVisible = false
-                text = getString(label)
+                text = getString(k.label)
                 isCheckable = true
                 setOnClickListener {
                     isChecked = true
-                    if (music != isMusic) {
-                        music = isMusic
-                        b.list.layoutManager = requireContext().feedLayoutManager(compact = music)
-                        b.list.adapter = adapter
+                    if (kind != k) {
+                        kind = k
                         if (lastQuery.isNotBlank()) search(lastQuery)
                     }
                 }
@@ -79,7 +77,7 @@ class SearchFragment : Fragment() {
         b.chips.isSingleSelection = true
         b.chips.isSelectionRequired = true
         // Mark the current choice after the chips are in the group (set earlier, it is lost).
-        (b.chips.getChildAt(if (music) 1 else 0) as Chip).isChecked = true
+        (b.chips.getChildAt(kind.ordinal) as Chip).isChecked = true
 
         b.searchInput.setOnEditorActionListener { v, actionId, event ->
             val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
@@ -88,10 +86,21 @@ class SearchFragment : Fragment() {
                 true
             } else false
         }
-        b.searchInput.doAfterTextChanged { text -> suggest(text?.toString().orEmpty()) }
+        b.searchInput.doAfterTextChanged { text ->
+            b.btnClear.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
+            suggest(text?.toString().orEmpty())
+        }
+        b.searchInput.setOnClickListener { suggest(b.searchInput.text.toString()) }
+        b.btnClear.setOnClickListener {
+            b.searchInput.setText("")
+            b.searchInput.requestFocus()
+            requireContext().getSystemService(InputMethodManager::class.java)
+                ?.showSoftInput(b.searchInput, InputMethodManager.SHOW_IMPLICIT)
+        }
 
         if (lastQuery.isEmpty()) {
             b.searchInput.requestFocus()
+            showHistory()
             b.searchInput.post {
                 requireContext().getSystemService(InputMethodManager::class.java)
                     ?.showSoftInput(b.searchInput, InputMethodManager.SHOW_IMPLICIT)
@@ -107,22 +116,37 @@ class SearchFragment : Fragment() {
             showSuggestions = true
             return
         }
-        if (text.isBlank() || text == lastQuery) {
-            b.suggestions.visibility = View.GONE
+        if (text.isBlank()) {
+            showHistory()
             return
         }
         suggestJob = viewLifecycleOwner.lifecycleScope.launch {
             delay(250)
             val list = YtRepository.suggestions(text)
+            suggestionAdapter.history = false
             suggestionAdapter.items = list
             b.suggestions.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
         }
+    }
+
+    /** Earlier searches, shown while the search box is empty. Hold one to remove it. */
+    private fun showHistory() {
+        suggestionAdapter.history = true
+        suggestionAdapter.items = Prefs.searches
+        b.suggestions.visibility = if (Prefs.searches.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun forget(q: String) {
+        Prefs.searches = Prefs.searches - q
+        showHistory()
+        android.widget.Toast.makeText(requireContext(), R.string.search_removed, android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun search(query: String) {
         val q = query.trim()
         if (q.isEmpty()) return
         lastQuery = q
+        Prefs.searches = listOf(q) + Prefs.searches.filterNot { it.equals(q, ignoreCase = true) }
         suggestJob?.cancel()
         b.suggestions.visibility = View.GONE
         b.searchInput.clearFocus()
@@ -134,10 +158,11 @@ class SearchFragment : Fragment() {
         searchJob = viewLifecycleOwner.lifecycleScope.launch {
             b.status.visibility = View.GONE
             b.nearHint.visibility = View.GONE
+            nextPage = null
             adapter.submit(emptyList())
             b.progress.visibility = View.VISIBLE
             try {
-                val r = YtRepository.searchNear(q, music)
+                val r = YtRepository.searchNear(q, kind)
                 val page = r.page
                 handler = r.handler
                 nextPage = page.next
@@ -151,11 +176,16 @@ class SearchFragment : Fragment() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                showStatus(getString(R.string.error_load, e.message ?: e.javaClass.simpleName))
+                showStatus(getString(R.string.error_load, ErrorText.of(requireContext(), e)))
             } finally {
                 _b?.progress?.visibility = View.GONE
             }
-        }
+        }.also { job -> job.invokeOnCompletion { _b?.list?.post { if (_b != null) fillScreen() } } }
+    }
+
+    /** Hidden AI videos can leave a short page: load more until the screen is full. */
+    private fun fillScreen() {
+        if (nextPage != null && adapter.itemCount in 1..9) loadMore()
     }
 
     private fun loadMore() {
@@ -166,7 +196,8 @@ class SearchFragment : Fragment() {
             runCatching { YtRepository.searchMore(h, page) }.onSuccess {
                 nextPage = it.next
                 adapter.append(it.items)
-            }.onFailure { if (it is CancellationException) throw it; nextPage = null }
+                b.list.post { if (_b != null) fillScreen() }
+            }.onFailure { if (it is CancellationException) throw it }
         }
     }
 

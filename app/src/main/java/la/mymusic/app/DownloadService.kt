@@ -74,7 +74,7 @@ class DownloadService : Service() {
         DownloadStore.update(id) { it.copy(status = DownloadEntry.Status.RUNNING, progress = 0) }
         val tmpFiles = mutableListOf<File>()
         try {
-            val info = YtRepository.streamInfo(entry.videoId)
+            val info = YtRepository.playInfo(entry.videoId)
             val audio = YtRepository.bestAudio(info, m4aOnly = true)
                 ?: throw IOException("No M4A audio")
 
