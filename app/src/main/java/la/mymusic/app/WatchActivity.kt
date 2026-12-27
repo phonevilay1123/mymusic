@@ -117,6 +117,9 @@ class WatchActivity : AppCompatActivity() {
         orientationListener = object : OrientationEventListener(this) {
             override fun onOrientationChanged(deg: Int) {
                 if (deg < 0 || unlockWhen == UNLOCK_NONE) return
+                // Rotation is locked on the phone: letting go here would turn the video
+                // upright again, so stay as the fullscreen button set it.
+                if (!autoRotateOn()) return
                 val portrait = deg < 20 || deg > 340
                 val landscape = deg in 70..110 || deg in 250..290
                 if ((unlockWhen == UNLOCK_PORTRAIT && portrait) ||
@@ -685,6 +688,10 @@ class WatchActivity : AppCompatActivity() {
 
     // ---------------------------------------------------------------- fullscreen + PiP
 
+    private fun autoRotateOn() = android.provider.Settings.System.getInt(
+        contentResolver, android.provider.Settings.System.ACCELEROMETER_ROTATION, 0
+    ) == 1
+
     private fun setFullscreenRequested(on: Boolean) {
         if (isTablet) {
             tabletFullscreen = on
@@ -693,9 +700,15 @@ class WatchActivity : AppCompatActivity() {
         }
         // Android 8.0 refuses orientation requests from see-through windows.
         if (Build.VERSION.SDK_INT == Build.VERSION_CODES.O) { applyLayout(on); return }
+        // Some phones ignore the request from a see-through window, so be solid while fullscreen.
+        if (on && Build.VERSION.SDK_INT >= 30) setTranslucent(false)
         if (on) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             unlockWhen = UNLOCK_LANDSCAPE
+        } else if (!autoRotateOn()) {
+            // The phone's own rotation lock turns it upright.
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            unlockWhen = UNLOCK_NONE
         } else {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             unlockWhen = UNLOCK_PORTRAIT
@@ -710,6 +723,7 @@ class WatchActivity : AppCompatActivity() {
 
     private fun applyLayout(full: Boolean) {
         fullscreen = full
+        if (!full && Build.VERSION.SDK_INT >= 30) setTranslucent(true)     // for swiping down
         val insets = WindowCompat.getInsetsController(window, window.decorView)
         if (full) {
             insets.hide(WindowInsetsCompat.Type.systemBars())
